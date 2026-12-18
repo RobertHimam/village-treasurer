@@ -50,5 +50,6 @@ Items deliberately deferred. None of them blocks phase 1.
 - Routine expense drafts and confirmation.
 - DANSOS benefit quick buttons.
 - Dashboard month summary.
-- Reports and Excel/PDF export.
+- Excel `.xlsx` export for the Laporan menu (ADR 0027); the Laporan menu + PDF
+  export are implemented (ADR 0026–0038).
 - Parallel run and locking the ledger tabs for manual editing.

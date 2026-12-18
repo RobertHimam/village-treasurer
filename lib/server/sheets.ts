@@ -17,6 +17,7 @@ import {
   createDuesRepository,
   createHouseholdRepository,
   createLedgerRepository,
+  createLegacyRecapRepository,
   createRateRepository,
   createSettingsRepository,
 } from "@/lib/sheets/repositories";
@@ -78,5 +79,6 @@ export function getSheetServiceDeps(): SheetServiceDeps {
     dues: createDuesRepository(api, cache),
     audit: createAuditRepository(api, cache),
     settings: createSettingsRepository(api, cache),
+    legacyRecaps: createLegacyRecapRepository(api, cache),
   };
 }

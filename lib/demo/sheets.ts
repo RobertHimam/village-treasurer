@@ -22,6 +22,7 @@ import {
   createDuesRepository,
   createHouseholdRepository,
   createLedgerRepository,
+  createLegacyRecapRepository,
   createRateRepository,
   createSettingsRepository,
 } from "@/lib/sheets/repositories";
@@ -330,7 +331,16 @@ function seedSheets(): Map<string, DemoSheet> {
     ],
   ]);
 
-  add("REKAP_LEGACY", 21, [[...SUPPORTING_TABS.REKAP_LEGACY]]);
+  // Demo boundary is 1 July 2026: Jan–Jun are the aggregate-only legacy era.
+  add("REKAP_LEGACY", 21, [
+    [...SUPPORTING_TABS.REKAP_LEGACY],
+    [2026, 1, 3, 195000, 171000, 15000, 9000],
+    [2026, 2, 3, 195000, 171000, 15000, 9000],
+    [2026, 3, 4, 260000, 228000, 20000, 12000],
+    [2026, 4, 3, 195000, 171000, 15000, 9000],
+    [2026, 5, 2, 130000, 114000, 10000, 6000],
+    [2026, 6, 2, 130000, 114000, 10000, 6000],
+  ]);
 
   return sheets;
 }
@@ -492,5 +502,6 @@ export function getDemoDeps(): SheetServiceDeps {
     dues: createDuesRepository(api, store.cache),
     audit: createAuditRepository(api, store.cache),
     settings: createSettingsRepository(api, store.cache),
+    legacyRecaps: createLegacyRecapRepository(api, store.cache),
   };
 }

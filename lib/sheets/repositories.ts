@@ -6,6 +6,7 @@ import "server-only";
 import { cellToDate, cellToNumber, findChainBreak, parseLedgerRows } from "@/lib/domain/ledger";
 import type { ChainBreak } from "@/lib/domain/ledger";
 import type { DuesRow, Rate } from "@/lib/domain/dues";
+import type { LegacyRecapRow } from "@/lib/domain/reports";
 import type { Book, Household, LedgerRow } from "@/lib/domain/types";
 import type { SheetsApi } from "./api";
 import type { SheetCache } from "./cache";
@@ -19,6 +20,7 @@ export const AUDIT_CACHE_KEY = "tab:AUDIT";
 export const RATE_CACHE_KEY = "tab:TARIF";
 export const DUES_CACHE_KEY = "tab:IURAN";
 export const SETTINGS_CACHE_KEY = "tab:PENGATURAN";
+export const LEGACY_RECAP_CACHE_KEY = "tab:REKAP_LEGACY";
 export const ledgerCacheKey = (tab: string) => `tab:${tab}`;
 
 function parseBool(value: unknown, fallback = false): boolean {
@@ -448,6 +450,52 @@ export function createDuesRepository(
     },
     invalidate() {
       cache.invalidate(DUES_CACHE_KEY);
+    },
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Legacy monthly recap (REKAP_LEGACY) — read-only report input (ADR 0038)    */
+/* -------------------------------------------------------------------------- */
+
+export interface LegacyRecapRepository {
+  list(options?: { fresh?: boolean }): Promise<LegacyRecapRow[]>;
+  invalidate(): void;
+}
+
+export function createLegacyRecapRepository(
+  api: SheetsApi,
+  cache: SheetCache,
+): LegacyRecapRepository {
+  const toRows = (table: TableRow[]): LegacyRecapRow[] =>
+    table.map(({ cells, rowNumber }) => ({
+      rowNumber,
+      year: cellToNumber(cells[0]),
+      month: cellToNumber(cells[1]),
+      payerCount: cellToNumber(cells[2]),
+      total: cellToNumber(cells[3]),
+      kasRt: cellToNumber(cells[4]),
+      dansos: cellToNumber(cells[5]),
+      seventeen: cellToNumber(cells[6]),
+    }));
+
+  return {
+    async list(options = {}) {
+      return cache.getOrLoad(
+        LEGACY_RECAP_CACHE_KEY,
+        async () => {
+          const table = await readTable(
+            api,
+            "REKAP_LEGACY",
+            SUPPORTING_TABS.REKAP_LEGACY.length,
+          );
+          return toRows(table);
+        },
+        { fresh: options.fresh },
+      );
+    },
+    invalidate() {
+      cache.invalidate(LEGACY_RECAP_CACHE_KEY);
     },
   };
 }

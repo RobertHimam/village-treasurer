@@ -20,7 +20,7 @@ The app's interface for the spreadsheet `LAPORAN IURAN BULANAN WARGA RT 31 RW 06
 | Running balance uses a hand-maintained `SCAN` formula | One row pasted wrong makes every balance below it wrong | Balance computed by the app and written as a per-row formula; existing rows untouched |
 | Three separate sheets with no links between them | Transfers between books recorded twice by hand, prone to mismatched figures | Transfer as a single paired transaction |
 | No change trail | Nobody knows who changed an amount, or when | Audit log for every change made through the app (manual sheet edits are not audited) |
-| Reports rebuilt by hand every month | Repetitive manual work | Automatic monthly recap, Excel/PDF export |
+| Reports rebuilt by hand every month | Repetitive manual work | Automatic monthly recap, PDF export (Excel export deferred, ADR 0027) |
 
 **Architecture shape (ADR 0014, 0015)**
 
@@ -30,7 +30,7 @@ The app writes to the spreadsheet through the Google Sheets API under a single w
 
 1. The Bendahara can record one dues payment in under 20 seconds from a phone.
 2. The monthly recap (collected, target, number of KK unpaid) appears with no manual arithmetic.
-3. Each book's in/out report can be exported to Excel and printed to PDF with figures identical to the screen.
+3. Each book's in/out report can be downloaded as PDF (Excel export deferred, ADR 0027) with figures identical to the screen.
 4. No discrepancy between the app balance and the physical cash at month end.
 
 ---
@@ -39,10 +39,11 @@ The app writes to the spreadsheet through the Google Sheets API under a single w
 
 | Role | Who | Permissions |
 | --- | --- | --- |
-| **Bendahara** (treasurer) | RT treasurer | Input/edit transactions, manage KK, confirm routine expenses, manage rates, view audit log |
-| **Ketua RT** (RT chair) | RT chair | View all books, reports, and the audit log. Cannot create, change, or delete |
+| **Bendahara** (treasurer) | RT treasurer | Input/edit transactions, manage KK, confirm routine expenses, manage rates, view reports and download report PDFs, view audit log |
+| **Ketua RT** (RT chair) | RT chair | View all books, reports, and the audit log; download report PDFs. Cannot create, change, or delete |
 
 - No approval flow. A transaction is final when saved (ADR 0002).
+- Both Bendahara and Ketua RT can open the **Laporan** menu at `/laporan` and download report PDFs; the menu is read-only for both roles and requires login (ADR 0030).
 - Residents have no account and do not log in (ADR 0019).
 - Residents and the public can open the public **Halaman Iuran Warga** page at `/iuran-warga` without logging in (ADR 0019, 0025). It is read-only and shows active KK only: house number, head-of-household name, monthly dues status for the selected year, and a status legend. It does not show dues amounts, totals, payment dates, receipt numbers, or cash book data (ADR 0020–0024).
 - The public page adds no `warga` role or account. Supabase keeps only `bendahara` and `ketua_rt` accounts (ADR 0019).
@@ -156,20 +157,22 @@ Rules:
 - The form is pre-filled: type, amount, Kas DANSOS book, Out type. The Bendahara only types the resident's name in the description.
 - Still an ordinary expense transaction in the Kas DANSOS book.
 
-### 3.9 Reports and export (ADR 0003)
+### 3.9 Reports and export (ADR 0003, 0026–0038)
 
-All reports: shown on screen, exported to **Excel (.xlsx)**, printed to **PDF**.
+The **Laporan** menu lives at `/laporan` and has four tabs on one page (ADR 0026, 0037): **Buku Kas**, **Rekap Iuran Bulanan**, **Tunggakan**, **Konsolidasi**. It is internal: Bendahara and Ketua RT must log in, and both can view the reports and download PDFs; it is read-only for both roles (ADR 0030).
 
 | Report | Content |
 | --- | --- |
-| Cash book | Columns Date, Description, In, Out, Balance — per book, per date range, with the opening balance on the top row |
-| Monthly dues recap | Per month: number of KK paid, target (active KK × rate), collected, variance, split per book |
-| Arrears | As per the Tunggakan tab |
-| Consolidation | Closing balance of each book + total, for one point in time |
+| Cash book | One cash book per report, chosen with a book selector (inactive books included). Columns Date, Description, In, Out, Balance, with the opening balance on the top row (ADR 0031) |
+| Monthly dues recap | Per month: source tab, number of KK paid, target (active KK × rate), collected, variance (collected − target), split per book. The source per month follows the `mulai_catat_per_kk` boundary (§5.4, ADR 0038) |
+| Arrears | Summary and the arrears list as per the Tunggakan tab; no 12-month matrix. Uses the calendar year of the report period's end date (ADR 0032, 0033) |
+| Consolidation | Closing balance of each book + total **Saldo Konsolidasi** at the end date of the report period (ADR 0034) |
 
-- Period filter: monthly, yearly, or a free range.
-- The PDF carries the letterhead (RT 31 / RW 06, Perum Surya Residence, Damarsi Buduran Sidoarjo), the period, and signature lines for the Ketua RT and Bendahara.
-- Figures on screen, in Excel, and in the PDF come from the same query.
+- **Report period:** one global filter with three modes: monthly, yearly, or a free range (ADR 0029). The default is the current year (yearly mode, WIB). The active tab, period, and selected book are kept in the URL; screen and PDF use the same period and data.
+- **PDF:** every report has **Unduh PDF**; the server builds the PDF from the same data and calculation as the screen and sends it as a `.pdf` file download, with no browser print dialog (ADR 0028). The PDF carries the letterhead (RT 31 / RW 06, Perum Surya Residence, Damarsi Buduran Sidoarjo), the report title, the period or reference date, page numbers, and signature lines for the Ketua RT and Bendahara (titles only, no names; ADR 0035).
+- **Failure policy:** the PDF is refused for corrupt data (Sheets read failure, broken balance chain, empty ledger row) with a readable message; light warnings (period without a rate, no arrears, no transactions) still produce a PDF with a note (ADR 0036).
+- **Excel deferred:** export to **Excel (.xlsx)** is deferred to a later stage; ADR 0003 (screen + Excel + PDF from the same query) remains the long-term target (ADR 0027).
+- Figures on screen and in the PDF come from the same query.
 
 ### 3.10 Fiscal year (ADR 0004)
 
@@ -268,9 +271,10 @@ No database import: the 2026 history is already in the sheet and stays there (AD
   | **Total** | **Rp 19.056.800** |
 - Validation on first run: the balance on the last row of each tab must equal the opening balance plus all 2026 movements. If it differs, the app refuses to write and shows the difference.
 
-### 5.2 2026 dues recap (Jan–Jun)
+### 5.2 2026 dues recap
 
 - The "number of KK paid" figure per month is copied once into the `REKAP_LEGACY` tab: year, month, KK count, total, split per book.
+- For the current data, `REKAP_LEGACY` holds January–November 2026; December 2026 onward is recorded per KK in `IURAN` (ADR 0038).
 - This tab is for reporting only. It does **not** create `IURAN` rows and does **not** affect arrears.
 
 ### 5.3 KK
@@ -282,7 +286,12 @@ No database import: the 2026 history is already in the sheet and stays there (AD
 
 - Per-KK reports and arrears **start empty** from the date the app is used.
 - Months before that are shown as **"tidak tercatat per KK"** (not recorded per household), not as "unpaid".
-- The monthly recap shows two eras: Jan–Jun 2026 from `REKAP_LEGACY`, later months from `IURAN`. Each row is labelled with its source.
+- The monthly recap (**Rekap Iuran Bulanan**) chooses each month's source by the `mulai_catat_per_kk` boundary (ADR 0038):
+  - months **before** the boundary month come from `REKAP_LEGACY`;
+  - months **from** the boundary month come from `IURAN`.
+- With the current 2026 data (`mulai_catat_per_kk = 2026-12-01`), January–November 2026 use `REKAP_LEGACY` and December 2026 uses `IURAN`. The boundary is not hard-coded; changing `mulai_catat_per_kk` moves it.
+- Every recap row is labelled with its source. A month before the boundary with no `REKAP_LEGACY` row is shown without figures ("no data") and with a note, not as Rp 0.
+- `REKAP_LEGACY` is for reporting only: it does **not** create `IURAN` rows and does **not** affect arrears/Tunggakan.
 
 ### 5.5 Parallel run before the ledger is locked
 
@@ -351,7 +360,7 @@ Deferred, not rejected:
 | 1 | Sheet tabs + write protocol, auth, cash book master, KK master, manual transaction input | The Bendahara can record expenses & transfers |
 | 2 | Iuran Wajib: rate per period, multi-period payment, receipt | Dues recorded per KK, arrears start forming |
 | 3 | Routine expenses, quick benefits, dashboard | Complete monthly flow without a spreadsheet |
-| 4 | Reports + Excel/PDF export, audit log | Can print & hand over to the RW |
+| 4 | Laporan menu + PDF export (Excel deferred, ADR 0027), audit log | Can print & hand over to the RW |
 | 5 | 2-week parallel run, lock the ledger tabs | Go-live |
 
 Phase 5 is the go-live gate: the app is not used for real data until its balance matches the manual records for two consecutive weeks.
@@ -377,5 +386,18 @@ Phase 5 is the go-live gate: the app is not used for real data until its balance
 | [0013](adr/0013-hosting-supabase-vercel.md) | Hosting on Supabase cloud + Vercel |
 | [0014](adr/0014-google-sheets-as-system-of-record.md) | Google Sheets as the database, Supabase for auth only |
 | [0015](adr/0015-sheet-schema-and-write-protocol.md) | Tab schema and write protocol |
+| [0026](adr/0026-reports-menu-and-scope.md) | Reports menu with four reports: Buku Kas, Rekap Iuran Bulanan, Tunggakan, Konsolidasi |
+| [0027](adr/0027-report-pdf-export-first.md) | PDF export first; Excel export deferred, ADR 0003 remains the long-term target |
+| [0028](adr/0028-server-generated-pdf-download.md) | PDF built on the server and downloaded as a file |
+| [0029](adr/0029-report-global-period-filter.md) | One global report period filter (monthly, yearly, free range; default current year) stored in the URL |
+| [0030](adr/0030-reports-route-and-menu.md) | `/laporan` in the sidebar group Laporan; Bendahara and Ketua RT, login required, read-only |
+| [0031](adr/0031-cash-book-report-per-book.md) | Cash book report per book, chosen with a book selector |
+| [0032](adr/0032-arrears-report-list-only.md) | Arrears report: summary and arrears list only, no matrix |
+| [0033](adr/0033-arrears-report-period-year.md) | Arrears report uses the year of the report period's end date |
+| [0034](adr/0034-consolidation-report-period-end.md) | Consolidation at the end date of the report period |
+| [0035](adr/0035-pdf-signature-block-titles-only.md) | PDF signature block: Ketua RT and Bendahara titles only, no names |
+| [0036](adr/0036-pdf-data-failure-policy.md) | PDF refused for corrupt data; light warnings still produce a PDF with notes |
+| [0037](adr/0037-report-tabs-single-page.md) | Four report tabs on one page at `/laporan` |
+| [0038](adr/0038-monthly-recap-source-boundary.md) | Monthly recap source follows the `mulai_catat_per_kk` boundary |
 
 Glossary of terms: [GLOSSARY.md](../GLOSSARY.md)

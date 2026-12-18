@@ -39,6 +39,22 @@ A Periode Iuran that a KK has not paid.
 Halaman publik hanya-baca tanpa login yang menampilkan daftar seluruh KK (nomor rumah dan nama kepala keluarga) beserta status tiap Periode Iuran.
 _Avoid_: portal warga, iuran publik.
 
+**Menu Laporan** (reports menu):
+Menu internal hanya-baca berisi empat laporan: Buku Kas, Rekap Iuran Bulanan, Tunggakan, dan Konsolidasi (ADR 0026).
+_Avoid_: portal laporan, ekspor.
+
+**Rekap Iuran Bulanan** (monthly dues recap):
+Laporan per bulan berisi jumlah KK bayar, target, terkumpul, selisih, dan pecahan per buku; bulan sebelum batas `mulai_catat_per_kk` bersumber dari `REKAP_LEGACY`, bulan sejak batas dari `IURAN` (ADR 0038).
+_Avoid_: laporan iuran, rekap lama.
+
+**Periode Laporan** (reporting period):
+Rentang waktu yang dipilih lewat satu pemilih periode global di Menu Laporan: Bulanan, Tahunan, atau Rentang bebas; bawaannya tahun berjalan (mode Tahunan) dan tersimpan di URL (ADR 0029).
+_Avoid_: filter tanggal, periode cetak.
+
+**Unduh PDF** (PDF export):
+Aksi pada setiap laporan di Menu Laporan yang meminta server membuat file `.pdf` siap simpan atau kirim, lengkap dengan kop surat, periode, nomor halaman, dan baris tanda tangan (ADR 0028).
+_Avoid_: cetak browser, print.
+
 **Status Iuran Warga** (public dues status):
 Status satu KK pada satu Periode Iuran di Halaman Iuran Warga: **Lunas** (ada baris `IURAN`, termasuk sebelum batas pencatatan), **Belum lunas** (periode wajib yang belum dibayar, termasuk bulan berjalan), **Tidak tercatat** (sebelum `mulai_catat_per_kk` tanpa baris `IURAN`, bukan utang), atau **Belum jatuh tempo** (bulan setelah bulan berjalan).
 _Avoid_: menunggak untuk bulan berjalan, tidak bayar.

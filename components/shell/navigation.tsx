@@ -2,6 +2,7 @@ import {
   ArrowLeftRight,
   BookOpen,
   CalendarX2,
+  FileText,
   LayoutDashboard,
   LayoutList,
   Percent,
@@ -51,6 +52,10 @@ export const NAV_GROUPS: NavGroup[] = [
         newTab: true,
       },
     ],
+  },
+  {
+    label: "Laporan",
+    items: [{ href: "/laporan", label: "Laporan", icon: FileText }],
   },
   {
     label: "Data",

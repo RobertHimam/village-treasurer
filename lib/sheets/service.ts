@@ -48,6 +48,18 @@ import {
   resolvePublicDuesYear,
   type PublicDuesResult,
 } from "@/lib/domain/public-dues";
+import {
+  arrearsReportYear,
+  buildCashBookReport,
+  buildConsolidationReport,
+  buildMonthlyRecapReport,
+  parseReportParams,
+  selectReportBook,
+  type ArrearsReport,
+  type RawReportParams,
+  type ReportData,
+  type ResolvedReportQuery,
+} from "@/lib/domain/reports";
 import type {
   Book,
   DuesPaymentDraft,
@@ -89,6 +101,7 @@ import type {
   DuesRepository,
   HouseholdRepository,
   LedgerRepository,
+  LegacyRecapRepository,
   RateRepository,
   SettingsRepository,
   TableRow,
@@ -119,6 +132,7 @@ export interface SheetServiceDeps {
   dues: DuesRepository;
   audit: AuditRepository;
   settings: SettingsRepository;
+  legacyRecaps: LegacyRecapRepository;
   now?: () => Date;
   newId?: () => string;
 }
@@ -2336,4 +2350,113 @@ export async function getPublicDues(
     recordingStartsOn,
   });
   return { ...view, today, currentYear, availableYears, year };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Reports (ADR 0026–0038) — read-only, shared by the page and /laporan/pdf   */
+/* -------------------------------------------------------------------------- */
+
+export interface ReportPageData {
+  query: ResolvedReportQuery;
+  books: Book[];
+  selectedBook: Book | null;
+  /** Short note when an invalid range fell back to the default period. */
+  notice: string | null;
+  today: string;
+  report: ReportData;
+}
+
+/**
+ * One report for the selected tab, period and book. Reads only: no lock, no
+ * append, no AUDIT row. The screen and the PDF route call this same function.
+ */
+export async function getReportData(
+  deps: SheetServiceDeps,
+  params: RawReportParams = {},
+): Promise<ReportPageData> {
+  const today = todayISO(clock(deps));
+  const parsed = parseReportParams(params, today);
+  const { period } = parsed.query;
+  const books = await deps.books.list();
+  const selectedBook = selectReportBook(books, parsed.query.bookId);
+  const query: ResolvedReportQuery = {
+    report: parsed.query.report,
+    period,
+    bookId: selectedBook?.id ?? null,
+  };
+
+  let report: ReportData;
+  if (query.report === "buku-kas") {
+    if (selectedBook) {
+      const ledger = await deps.ledgers.read(selectedBook.tab);
+      report = buildCashBookReport({
+        book: selectedBook,
+        period,
+        rows: ledger.rows,
+        broken: ledger.broken,
+      });
+    } else {
+      report = buildCashBookReport({
+        book: null,
+        period,
+        rows: [],
+        broken: null,
+      });
+    }
+  } else if (query.report === "rekap-iuran") {
+    const [households, rates, duesRows, legacyRows, configured] =
+      await Promise.all([
+        deps.households.list(),
+        deps.rates.list(),
+        deps.dues.list(),
+        deps.legacyRecaps.list(),
+        deps.settings.get(RECORDING_START_KEY),
+      ]);
+    const recordingStartsOn = resolveRecordingStart({ configured, today });
+    report = buildMonthlyRecapReport({
+      period,
+      legacyRows,
+      duesRows,
+      rates,
+      activeHouseholds: households.filter((household) => household.active)
+        .length,
+      recordingStartsOn,
+    });
+  } else if (query.report === "tunggakan") {
+    const year = arrearsReportYear(period);
+    const arrears = await getArrears(deps, year);
+    const entries = arrears.entries;
+    const reportData: ArrearsReport = {
+      kind: "tunggakan",
+      period,
+      year,
+      entries,
+      totalArrears: entries.reduce((sum, entry) => sum + entry.total, 0),
+      unpaidCount: entries.reduce(
+        (sum, entry) => sum + entry.unpaid.length,
+        0,
+      ),
+      missingRates: arrears.missingRates,
+      recordingStartsOn: arrears.recordingStartsOn,
+      today,
+    };
+    report = reportData;
+  } else {
+    const ledgers = await Promise.all(
+      books.map(async (book) => {
+        const ledger = await deps.ledgers.read(book.tab);
+        return { book, rows: ledger.rows, broken: ledger.broken };
+      }),
+    );
+    report = buildConsolidationReport({ period, books: ledgers });
+  }
+
+  return {
+    query,
+    books,
+    selectedBook,
+    notice: parsed.notice,
+    today,
+    report,
+  };
 }
