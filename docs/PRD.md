@@ -1,0 +1,381 @@
+# PRD — Kas RT 31 / RW 06 Surya Residence
+
+**Status:** v1 scope locked; data architecture revised 1 December 2026 (Sheets as the database)
+**Product owner:** Bendahara RT 31
+**Last updated:** 18 December 2026
+
+---
+
+## 1. Summary
+
+A web app to manage the cash of a single RT: record monthly household dues that split automatically across three cash books, record expenses, and produce in/out reports per book.
+
+The app's interface for the spreadsheet `LAPORAN IURAN BULANAN WARGA RT 31 RW 06 PERUM SURYA RESIDENCE 2026`. **The same spreadsheet remains the database**: every transaction, dues, KK, and rate row lives there (ADR 0014). The app is the only writer; humans only read.
+
+**Problems solved**
+
+| Problem in the spreadsheet | Current consequence | Fix in the app |
+| --- | --- | --- |
+| Dues are recorded as *number of KK* per month, not per KK | Cannot tell who has not paid; arrears untracked | Per-KK recording, automatic arrears list |
+| Running balance uses a hand-maintained `SCAN` formula | One row pasted wrong makes every balance below it wrong | Balance computed by the app and written as a per-row formula; existing rows untouched |
+| Three separate sheets with no links between them | Transfers between books recorded twice by hand, prone to mismatched figures | Transfer as a single paired transaction |
+| No change trail | Nobody knows who changed an amount, or when | Audit log for every change made through the app (manual sheet edits are not audited) |
+| Reports rebuilt by hand every month | Repetitive manual work | Automatic monthly recap, Excel/PDF export |
+
+**Architecture shape (ADR 0014, 0015)**
+
+The app writes to the spreadsheet through the Google Sheets API under a single write lock, and Supabase stores only accounts and roles. Accepted consequences: every save waits on Google (±0.3–1.5 s), there are no atomic transactions on the sheet side (serialized in the app), and manual sheet edits do not reach the audit log.
+
+**Definition of success for v1**
+
+1. The Bendahara can record one dues payment in under 20 seconds from a phone.
+2. The monthly recap (collected, target, number of KK unpaid) appears with no manual arithmetic.
+3. Each book's in/out report can be exported to Excel and printed to PDF with figures identical to the screen.
+4. No discrepancy between the app balance and the physical cash at month end.
+
+---
+
+## 2. Users and roles
+
+| Role | Who | Permissions |
+| --- | --- | --- |
+| **Bendahara** (treasurer) | RT treasurer | Input/edit transactions, manage KK, confirm routine expenses, manage rates, view audit log |
+| **Ketua RT** (RT chair) | RT chair | View all books, reports, and the audit log. Cannot create, change, or delete |
+
+- No approval flow. A transaction is final when saved (ADR 0002).
+- Residents have no account and do not log in (ADR 0019).
+- Residents and the public can open the public **Halaman Iuran Warga** page at `/iuran-warga` without logging in (ADR 0019, 0025). It is read-only and shows active KK only: house number, head-of-household name, monthly dues status for the selected year, and a status legend. It does not show dues amounts, totals, payment dates, receipt numbers, or cash book data (ADR 0020–0024).
+- The public page adds no `warga` role or account. Supabase keeps only `bendahara` and `ketua_rt` accounts (ADR 0019).
+- Authentication via Supabase Auth (email + password). No self-registration; accounts are created manually.
+- Supabase stores only `auth.users` and `profiles.role`. No cash, KK, or dues data in Supabase (ADR 0014).
+
+---
+
+## 3. v1 scope
+
+### 3.1 Cash books
+
+- The Bendahara creates cash books freely (not a fixed list). At least three initial books: **Kas RT**, **Kas DANSOS**, **Kas 17-an**.
+- Each book has a name, an optional description, and an active/inactive status.
+- An inactive book keeps its history and balance but cannot be selected for new transactions.
+- **Consolidated balance** = the sum of the balances of all active books, shown on the dashboard.
+- A book cannot be deleted once it has transactions.
+
+### 3.2 Transactions
+
+Required fields per transaction:
+
+| Field | Rule |
+| --- | --- |
+| Date | Defaults to today, cannot be in the future |
+| Description | Free text, 1–200 characters |
+| Type | In or Out |
+| Amount | Whole rupiah, > 0 |
+| Cash book | Exactly one book |
+
+- No category, receipt number, payee name, or attachment (deferred — see §7).
+- The running balance is computed from transactions + opening balance, not stored as an editable number. In the sheet, each new row carries the formula `=E{row-1}+C{row}-D{row}`.
+- **Edit** is allowed at any time; every change is recorded in the audit log (old value → new value).
+- **Delete** is allowed only for the last transaction in its book (ADR 0009).
+
+### 3.3 Transfers between books
+
+- One transfer produces two rows: out of the source book, into the destination book, linked to each other.
+- Fields: date, source book, destination book, amount, description.
+- Source book ≠ destination book. Amount > 0 and must not exceed the source book's balance (warning; can be forced after confirmation).
+- A transfer is **not** counted as income or expense in the consolidated recap.
+- Deleting either side deletes its pair.
+
+### 3.4 KK master data
+
+Four columns only:
+
+| Field | Rule |
+| --- | --- |
+| House number / block | Required, unique |
+| Head of household name | Required |
+| Status | Active / Inactive (moved out) |
+| Start date | Date the household joined the RT |
+
+- An inactive KK does not appear in the collection list and is not counted in the dues target for months after its inactive date.
+- A KK cannot be deleted once it has a payment; use the Inactive status instead.
+- Bulk import via CSV/Excel (see §5.3); manual add/edit one at a time is also available.
+
+### 3.5 Iuran Wajib (mandatory dues)
+
+**Rate per period (ADR 0007)**
+
+- Rates are stored per year, with the split: Kas RT, DANSOS, Kas 17-an.
+- Initial 2026 rate: **Rp 65.000** = Kas RT 57.000 + DANSOS 5.000 + Kas 17-an 3.000.
+- Changing the rate creates a new rate row with an effective date; old rows are not modified.
+- Arrears are always valued at the rate of their original period.
+
+**Recording a payment**
+
+- Pick a KK → tick the periods being paid (may be more than one month, ADR 0010).
+- The total is automatic = the sum of the rates of the ticked periods. The amount handed over must match exactly; there is no partial payment or overpayment.
+- One payment produces one numbered **Kuitansi** for the total, plus three incoming transactions (Kas RT, DANSOS, 17-an) for each period paid.
+- A payment can be recorded at any time, including for past periods (arrears settled).
+- The date received is different from the period paid; both are stored.
+
+**Kuitansi**
+
+- Number format `KT-YYYYMM-####`, unique, not editable.
+- Shown on screen after saving: number, KK name, periods paid, split detail, total, date, treasurer name.
+- Can be reopened at any time from the KK's payment history.
+
+### 3.6 Arrears
+
+Two tabs on one page (ADR 0011):
+
+- **Tunggakan** — list of KK in arrears, sorted by the oldest unpaid period. Columns: house number, KK name, number of unpaid periods, rupiah total.
+- **Matriks** — KK as rows, periods as columns (Jan–Dec of the selected year), a tick for paid.
+
+Rules:
+
+- Counts only periods already past, and only KK that were active during that period.
+- The current month is not counted as arrears until the month ends.
+
+### 3.7 Routine expenses
+
+- A routine expense template contains: name, source cash book, amount formula.
+- Three initial templates:
+  | Name | Book | Amount |
+  | --- | --- | --- |
+  | Iuran Sampah | Kas RT | Rp 20.000 × number of active KK |
+  | Iuran RW | Kas RT | Rp 1.905.000 (fixed, editable) |
+  | Fee Iuran | Kas RT | Rp 3.000 × number of KK that paid that month |
+- At the start of each month the app prepares a **draft** of the routine expenses. The Bendahara reviews and confirms; only after confirmation is a transaction created.
+- A draft's amount can be changed before confirmation, or the draft can be skipped that month.
+- No automatic posting (ADR 0012).
+
+### 3.8 DANSOS benefits
+
+- Quick buttons **Santunan Sakit** (illness benefit) and **Santunan Kematian** (death benefit).
+- Initial rates: illness Rp 200.000, death Rp 250.000; editable in settings.
+- The form is pre-filled: type, amount, Kas DANSOS book, Out type. The Bendahara only types the resident's name in the description.
+- Still an ordinary expense transaction in the Kas DANSOS book.
+
+### 3.9 Reports and export (ADR 0003)
+
+All reports: shown on screen, exported to **Excel (.xlsx)**, printed to **PDF**.
+
+| Report | Content |
+| --- | --- |
+| Cash book | Columns Date, Description, In, Out, Balance — per book, per date range, with the opening balance on the top row |
+| Monthly dues recap | Per month: number of KK paid, target (active KK × rate), collected, variance, split per book |
+| Arrears | As per the Tunggakan tab |
+| Consolidation | Closing balance of each book + total, for one point in time |
+
+- Period filter: monthly, yearly, or a free range.
+- The PDF carries the letterhead (RT 31 / RW 06, Perum Surya Residence, Damarsi Buduran Sidoarjo), the period, and signature lines for the Ketua RT and Bendahara.
+- Figures on screen, in Excel, and in the PDF come from the same query.
+
+### 3.10 Fiscal year (ADR 0004)
+
+- A year is a reporting period, not a reset.
+- When a new year starts, each book's closing balance becomes its opening balance for the following year, recorded as an "Saldo Awal" (opening balance) entry dated 1 January.
+- Last year's history stays intact and remains reportable.
+
+### 3.11 Dashboard (ADR 0008)
+
+Order from the top:
+
+1. **Current month summary cards** — consolidated balance, dues collected vs target, number of KK unpaid, total spending this month.
+2. **Table of the last 10 transactions** across books, with the book name on each row.
+
+Each card links to its filtered list.
+
+### 3.12 Audit log
+
+- Records: time, user, entity, action (create/edit/delete), field, old value, new value.
+- Shown as a history page filterable by date and by book. Read-only for both roles.
+- Only actions through the app are recorded. If someone types directly in the spreadsheet there is no audit row; the app can only detect it through balance-chain validation (§4.3).
+
+---
+
+## 4. Data model
+
+Business data lives in **Google Sheets** (ADR 0014): one spreadsheet, existing tabs preserved, new tabs added. Supabase stores only accounts and roles.
+
+The file written is **the spreadsheet already in use**, not a copy. The only additions are supporting tabs and an `ID` column in the cash tabs; existing rows are not modified. The app's service account gets **Editor access to that file only**.
+
+### 4.1 Tabs and columns
+
+**Ledger — one tab per cash book.** Columns A–E already exist in the current sheet; column F is new.
+
+| Tab | A | B | C | D | E | F |
+| --- | --- | --- | --- | --- | --- | --- |
+| `KAS RT`, `KAS DANSOS`, `KAS 17 AGUSTUS` | Tanggal | Nama Kegiatan | Pemasukan | Pengeluaran | Saldo | ID |
+
+- Existing rows are **not modified**. The app only appends rows below them.
+- The `Saldo` column on new rows is written as the formula `=E{row-1}+C{row}-D{row}`, not a static number.
+- The `ID` column holds a uuid for idempotency and audit; the column is hidden.
+
+Column headers stay in Indonesian because they are the sheet's existing headers.
+
+**Supporting tabs:**
+
+| Tab | Columns |
+| --- | --- |
+| `BUKU` | ID, Nama, Tab, Deskripsi, Aktif |
+| `KK` | ID, Nomor Rumah, Nama Kepala Keluarga, Aktif, Tanggal Mulai |
+| `TARIF` | ID, Tahun, Berlaku Dari, Total, Kas RT, DANSOS, 17-an |
+| `IURAN` | ID, No Kuitansi, KK ID, Tanggal Bayar, Periode Tahun, Periode Bulan, Nominal, Tarif ID, Dicatat Oleh |
+| `BEBAN` | ID, Nama, Buku ID, Tipe, Nominal, Aktif — tipe: `tetap`, `per_kk_aktif`, `per_kk_bayar` |
+| `BEBAN_BULAN` | ID, Beban ID, Tahun, Bulan, Nominal, Status, Transaksi ID — status: `draf`, `konfirmasi`, `dilewati` |
+| `PENGATURAN` | Kunci, Nilai — benefit rates, treasurer name, RT chair name, active year |
+| `AUDIT` | Waktu, Pengguna, Entitas, Entitas ID, Aksi, Field, Nilai Lama, Nilai Baru |
+| `REKAP_LEGACY` | Tahun, Bulan, Jumlah KK Bayar, Total, Kas RT, DANSOS, 17-an |
+
+- `IURAN` stores **one row per period paid**, not one row per receipt. Unique key: `(KK ID, Periode Tahun, Periode Bulan)`.
+- The total of one receipt = the sum of `Nominal` across all rows with the same `No Kuitansi`.
+
+### 4.2 Derived rules
+
+- Book balance = the `Saldo` value on the last row of that book's tab.
+- A KK is paid for a period = there is an `IURAN` row with that `(KK ID, year, month)`.
+- "Number of KK that paid month X" = the count of unique `KK ID` in `IURAN` for period X; this figure fills the Fee Iuran template.
+- `IURAN` is the source for arrears; the cash tabs are the source for balances. Both are written in one locked operation; the receipt total in `IURAN` must equal the sum of the cash rows created for that receipt.
+- No Row Level Security. Authorization happens in the Next.js server; roles are read from `profiles` in Supabase.
+
+### 4.3 Write protocol
+
+1. **Single writer.** Only the app server writes, using the Google service account. The browser never holds credentials.
+2. **Write lock.** Read–compute–write is wrapped in one lock row in Supabase (`write_lock`, `select … for update`). Two devices saving at once queue up and do not overwrite each other.
+3. **Idempotency.** The client sends a uuid per submit; the server rejects an ID that already exists in the target tab, so a double click or retry does not create a duplicate row.
+4. **Batch.** One payment = 1 append to `IURAN` (N rows) + 1 append to each cash tab involved. At most 4 API calls, not one call per row.
+5. **Verification.** After writing, the server re-reads the last row and compares the computed balance with the formula value. A mismatch is recorded as a failure in `AUDIT` and the user is asked to retry.
+6. **Cache.** Read results are cached for 60 seconds per tab and dropped after a write, so the dashboard does not call Google repeatedly.
+7. **Manual edits.** Humans should not type in the ledger tabs. If they do, the app validates the balance chain on every read: a broken chain → on-screen warning, and writing is blocked until it is fixed.
+
+---
+
+## 5. Spreadsheet preparation
+
+No database import: the 2026 history is already in the sheet and stays there (ADR 0014).
+
+### 5.1 2026 transactions
+
+- The `KAS RT`, `KAS DANSOS`, `KAS 17 AGUSTUS` tabs are read as they are. Jan–Nov 2026 rows stay where they are, not copied and not modified.
+- The "Pindahan Bulan Desember 2025" (December 2025 carry-over) row remains each book's opening balance:
+
+  | Book | Opening balance as of 1 Jan 2026 |
+  | --- | --- |
+  | Kas RT | Rp 7.246.800 |
+  | Kas DANSOS | Rp 10.568.000 |
+  | Kas 17-an | Rp 1.242.000 |
+  | **Total** | **Rp 19.056.800** |
+- Validation on first run: the balance on the last row of each tab must equal the opening balance plus all 2026 movements. If it differs, the app refuses to write and shows the difference.
+
+### 5.2 2026 dues recap (Jan–Jun)
+
+- The "number of KK paid" figure per month is copied once into the `REKAP_LEGACY` tab: year, month, KK count, total, split per book.
+- This tab is for reporting only. It does **not** create `IURAN` rows and does **not** affect arrears.
+
+### 5.3 KK
+
+- The ~88 KK list is filled into the `KK` tab — directly in the sheet, through the app form, or by uploading `docs/templates/kk-import.csv` (columns `house_no, head_name, is_active, joined_on`).
+- Validation: `house_no` unique and non-empty; failed rows are reported row by row, and the rest still import.
+
+### 5.4 Per-KK reporting boundary
+
+- Per-KK reports and arrears **start empty** from the date the app is used.
+- Months before that are shown as **"tidak tercatat per KK"** (not recorded per household), not as "unpaid".
+- The monthly recap shows two eras: Jan–Jun 2026 from `REKAP_LEGACY`, later months from `IURAN`. Each row is labelled with its source.
+
+### 5.5 Parallel run before the ledger is locked
+
+- For the first two weeks, the app and manual bookkeeping run side by side.
+- At the end of each week, every book's balance in the app must equal the manual balance. A difference is a bug, not something to "fix later".
+- Once it passes, the ledger tabs are locked for manual editing (protected range). Only the app's service account may write.
+
+### 5.6 File permissions
+
+- The same file is shared with the RW and residents, so before the `KK` and `IURAN` tabs are filled, the "anyone with the link" sharing is revoked and access is switched to per-account.
+- The app's service account: Editor on that file only.
+- The RW only needs the monthly `.xlsx` export; no access to the original file.
+- Credential setup steps: [setup-google-service-account.md](setup-google-service-account.md).
+
+---
+
+## 6. Non-functional requirements
+
+| Aspect | Target |
+| --- | --- |
+| Stack | Next.js (App Router) + React + Tailwind + shadcn/ui + Google Sheets API (ADR 0014, 0015) |
+| Auth | Supabase Auth + `profiles` table (roles only); no business data in Supabase |
+| Hosting | Vercel for the app, Supabase cloud for auth (ADR 0013) |
+| Responsive | Phone screens from 360px up; dues input optimized for one hand |
+| Performance | Save 0.3–1.5 s (round-trip to Google); reads from cache < 300 ms; dashboard < 1 s with a warm cache |
+| Security | Service account on the server only; every action is role-checked on the server, not only in the UI; no RLS because the data is not in Postgres |
+| Backup | Google Sheets version history + weekly `.xlsx` export to separate storage |
+| Platform limits | 10 million cells per spreadsheet; ~3,000 transactions/year is far below the limit |
+| Offline | **Not supported.** A dropped signal = failed save, shown clearly |
+| Language | The whole interface is in Indonesian; number format `Rp 1.234.567`; date `dd/mm/yyyy` |
+
+---
+
+## 7. Out of scope for v1
+
+Deferred, not rejected:
+
+- Resident login and accounts, and other transparency portals; the public Halaman Iuran Warga page (`/iuran-warga`) is in scope (ADR 0019, §2)
+- WhatsApp notifications/reminders
+- 12-month trend charts
+- Offline mode / PWA
+- Multi-RT in one installation
+- Spending categories and per-category recap
+- Photo/PDF attachment of receipts
+- Double-entry bookkeeping
+- Printed receipts (v1 shows them on screen only)
+- Automatic arrears reminders
+
+---
+
+## 8. Open questions
+
+1. **88 or 91 KK?** The spreadsheet writes "88-KK" on the Iuran Sampah row, but the January and March payments recorded 91 KK. If 91 is correct, the waste expense should be Rp 1.820.000, not Rp 1.760.000 — and that Rp 60.000/month gap has been there since January. This must be settled before the KK master data is filled.
+2. **Monthly fee in a month with few payments.** June had only 43 KK paying → fee Rp 129.000, even though the waste and RW expenses stayed at full amount. Is the fee really only for the KK that pay (the current assumption), or should it stay per active KK?
+3. **The app becomes the single writer.** Two-week parallel run (§5.5), then the ledger tabs are locked. Before that date, manual edits are still allowed and are not audited.
+4. **The label "Pindahan Bulan Desember 2024" in the Kas DANSOS sheet.** Probably a typo for 2025. It must be confirmed so the opening balance date is right.
+5. **DANSOS benefits were never recorded as expenses.** The KAS DANSOS sheet contains only income up to June 2026 — not a single expense row, even though the illness/death benefit rates are already set. If the benefits really were paid, that data is lost. If not, there is no problem. It must be settled before the parallel run.
+6. **"Angsur Uang Dansos Dan 17an" Rp 200.000 (May).** In Kas RT this is recorded as an expense, although the name says it is a loan to another book. In the app it should be a **Transfer** from Kas RT to Kas DANSOS/17-an, not spending. Confirm the direction and the pair.
+
+---
+
+## 9. Release plan
+
+| Phase | Content | Usable outcome |
+| --- | --- | --- |
+| 1 | Sheet tabs + write protocol, auth, cash book master, KK master, manual transaction input | The Bendahara can record expenses & transfers |
+| 2 | Iuran Wajib: rate per period, multi-period payment, receipt | Dues recorded per KK, arrears start forming |
+| 3 | Routine expenses, quick benefits, dashboard | Complete monthly flow without a spreadsheet |
+| 4 | Reports + Excel/PDF export, audit log | Can print & hand over to the RW |
+| 5 | 2-week parallel run, lock the ledger tabs | Go-live |
+
+Phase 5 is the go-live gate: the app is not used for real data until its balance matches the manual records for two consecutive weeks.
+
+---
+
+## 10. Decision references
+
+| ADR | Decision |
+| --- | --- |
+| [0001](adr/0001-single-village-tenancy.md) | One village/RT per installation, no `village_id` |
+| [0002](adr/0002-two-roles-no-approval.md) | Two roles, no approval workflow |
+| [0003](adr/0003-reports-excel-and-pdf.md) | Reports as screen + Excel + PDF |
+| [0004](adr/0004-year-rollover.md) | Balances carry across years, history is kept |
+| [0005](adr/0005-stack-nextjs-supabase.md) | Next.js + Supabase — **superseded by 0014** |
+| [0006](adr/0006-import-history-kk-starts-at-golive.md) | Import 2026 history — **superseded by 0014** |
+| [0007](adr/0007-dues-rate-per-period.md) | Dues rate per period, not a global number |
+| [0008](adr/0008-dashboard-month-summary.md) | Dashboard: month summary first, ledger below |
+| [0009](adr/0009-audit-and-delete-policy.md) | Audited edits, delete only the last row |
+| [0010](adr/0010-multi-period-payment.md) | One payment can settle several periods |
+| [0011](adr/0011-arrears-two-tabs.md) | Arrears page with two tabs |
+| [0012](adr/0012-routine-drafts.md) | Routine expenses as drafts, no auto-post |
+| [0013](adr/0013-hosting-supabase-vercel.md) | Hosting on Supabase cloud + Vercel |
+| [0014](adr/0014-google-sheets-as-system-of-record.md) | Google Sheets as the database, Supabase for auth only |
+| [0015](adr/0015-sheet-schema-and-write-protocol.md) | Tab schema and write protocol |
+
+Glossary of terms: [GLOSSARY.md](../GLOSSARY.md)

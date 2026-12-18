@@ -1,0 +1,35 @@
+# Dependensi
+node_modules/
+.pnp
+.pnp.js
+
+# Build
+.next/
+.vercel/
+out/
+dist/
+build/
+
+# Environment — never commit real values; .env.example is the template
+.env*
+!.env.example
+
+# Kredensial Google — jangan pernah di-commit
+google-service-account*.json
+**/google-service-account*.json
+secrets/
+
+# OS & editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# TypeScript build info
+*.tsbuildinfo
+
+# Log
+*.log
+npm-debug.log*
+yarn-error.log*
+.vercel

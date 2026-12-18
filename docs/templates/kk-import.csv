@@ -1,0 +1,4 @@
+house_no,head_name,is_active,joined_on
+"31/01","Sample KK Name 1",true,2020-01-01
+"31/02","Sample KK Name 2",true,2020-01-01
+"31/03","Sample KK Name 3",false,2021-06-15

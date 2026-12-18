@@ -1,0 +1,30 @@
+# Vercel upload exclusions — jangan unggah rahasia, dokumen, dan tooling dev.
+# Build/runtime tetap membutuhkan app/, components/, lib/, hooks/,
+# instrumentation.ts, proxy.ts, next.config.ts, postcss.config.mjs,
+# tsconfig.json, package*.json, components.json, next-env.d.ts, dan supabase/.
+
+# Environment — jangan pernah unggah nilai rahasia
+.env*
+
+# Repo & build artifacts
+.git/
+.next/
+.vercel/
+node_modules/
+*.tsbuildinfo
+tsconfig.tsbuildinfo
+*.log
+
+# Dokumen pengembangan & aset desain
+docs/
+.opencode/
+design-system/
+AGENTS.md
+GLOSSARY.md
+README.md
+
+# Tooling non-runtime
+scripts/
+tests/
+eslint.config.mjs
+vitest.config.ts
