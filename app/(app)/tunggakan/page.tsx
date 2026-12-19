@@ -58,6 +58,7 @@ export default async function TunggakanPage({
     return (
       <div className="space-y-4">
         <PageHeader
+          id="tour-tunggakan-header"
           title="Tunggakan"
           description="Iuran wajib yang belum dibayar per KK dan per bulan."
         />
@@ -88,6 +89,7 @@ export default async function TunggakanPage({
   return (
     <div className="space-y-4">
       <PageHeader
+        id="tour-tunggakan-header"
         title="Tunggakan"
         description="Daftar penagihan dan matriks pembayaran per KK. Hanya periode yang sudah lewat yang dihitung."
       />

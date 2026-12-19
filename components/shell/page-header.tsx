@@ -11,14 +11,17 @@ export function PageHeader({
   description,
   actions,
   className,
+  id,
 }: {
   title: string;
   description?: string;
   actions?: ReactNode;
   className?: string;
+  id?: string;
 }) {
   return (
     <header
+      id={id}
       className={cn(
         "flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4",
         className,

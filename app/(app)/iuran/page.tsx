@@ -67,6 +67,7 @@ export default async function IuranPage({
     return (
       <div className="space-y-4">
         <PageHeader
+          id="tour-iuran-header"
           title="Iuran"
           description="Terima iuran per periode dan buka kembali kuitansinya."
         />
@@ -178,6 +179,7 @@ export default async function IuranPage({
     <WriteProvider>
       <div className="space-y-4">
         <PageHeader
+          id="tour-iuran-header"
           title="Iuran"
           description="Terima iuran per periode, satu kuitansi untuk satu pembayaran."
           actions={

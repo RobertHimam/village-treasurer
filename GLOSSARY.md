@@ -55,6 +55,14 @@ _Avoid_: filter tanggal, periode cetak.
 Aksi pada setiap laporan di Menu Laporan yang meminta server membuat file `.pdf` siap simpan atau kirim, lengkap dengan kop surat, periode, nomor halaman, dan baris tanda tangan (ADR 0028).
 _Avoid_: cetak browser, print.
 
+**Onboarding** (panduan penggunaan):
+Tur singkat langkah demi langkah dengan NextStepJS di dalam aplikasi internal yang memperkenalkan navigasi dan lima halaman inti (Ringkasan, Transaksi, Iuran, Tunggakan, Laporan), disesuaikan per peran, muncul otomatis sekali per akun di tiap browser, dan dapat diputar ulang lewat tombol Panduan (ADR 0039–0047).
+_Avoid_: tutorial, walkthrough, welcome tour.
+
+**Panduan** (onboarding replay):
+Tombol di footer sidebar desktop dan drawer mobile yang memutar ulang Onboarding untuk peran yang sedang aktif kapan saja tanpa mengubah status selesai (ADR 0045).
+_Avoid_: bantuan, help, tur ulang.
+
 **Status Iuran Warga** (public dues status):
 Status satu KK pada satu Periode Iuran di Halaman Iuran Warga: **Lunas** (ada baris `IURAN`, termasuk sebelum batas pencatatan), **Belum lunas** (periode wajib yang belum dibayar, termasuk bulan berjalan), **Tidak tercatat** (sebelum `mulai_catat_per_kk` tanpa baris `IURAN`, bukan utang), atau **Belum jatuh tempo** (bulan setelah bulan berjalan).
 _Avoid_: menunggak untuk bulan berjalan, tidak bayar.

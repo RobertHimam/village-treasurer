@@ -161,6 +161,7 @@ export default async function LaporanPage({
     return (
       <div className="space-y-4">
         <PageHeader
+          id="tour-laporan-header"
           title="Laporan"
           description="Empat laporan keuangan dalam satu halaman, siap diunduh sebagai PDF."
         />
@@ -181,6 +182,7 @@ export default async function LaporanPage({
     return (
       <div className="space-y-4">
         <PageHeader
+          id="tour-laporan-header"
           title="Laporan"
           description="Empat laporan keuangan dalam satu halaman, siap diunduh sebagai PDF."
         />
@@ -223,6 +225,7 @@ export default async function LaporanPage({
   return (
     <div className="space-y-4">
       <PageHeader
+        id="tour-laporan-header"
         title="Laporan"
         description="Empat laporan keuangan dalam satu halaman. Hanya baca untuk Bendahara dan Ketua RT; unduh sebagai PDF."
       />

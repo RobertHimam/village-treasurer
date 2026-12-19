@@ -63,6 +63,7 @@ export default async function RingkasanPage() {
     return (
       <div className="space-y-4">
         <PageHeader
+          id="tour-ringkasan-header"
           title="Ringkasan"
           description="Posisi kas dan iuran RT dalam satu tampilan."
         />
@@ -126,6 +127,7 @@ export default async function RingkasanPage() {
   return (
     <div className="space-y-5">
       <PageHeader
+        id="tour-ringkasan-header"
         title="Ringkasan"
         description="Posisi kas, iuran bulan ini, dan tunggakan dalam satu tampilan."
         actions={

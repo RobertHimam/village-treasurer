@@ -1,4 +1,5 @@
 import { logoutAction } from "@/app/actions/auth";
+import { OnboardingHelpButton } from "@/components/onboarding/onboarding-help-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Role } from "@/lib/domain/types";
@@ -8,10 +9,12 @@ export function SidebarFooter({
   email,
   role,
   roleLabel,
+  onNavigate,
 }: {
   email: string;
   role: Role;
   roleLabel: string;
+  onNavigate?: () => void;
 }) {
   return (
     <div className="space-y-3 border-t border-border pt-3">
@@ -23,6 +26,7 @@ export function SidebarFooter({
           {roleLabel}
         </Badge>
       </div>
+      <OnboardingHelpButton role={role} onNavigate={onNavigate} />
       <form action={logoutAction}>
         <Button type="submit" variant="outline" className="w-full">
           Keluar

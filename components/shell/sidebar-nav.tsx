@@ -29,11 +29,17 @@ export function SidebarBrand() {
   );
 }
 
-export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
+export function SidebarNav({
+  onNavigate,
+  id,
+}: {
+  onNavigate?: () => void;
+  id?: string;
+}) {
   const pathname = usePathname();
 
   return (
-    <nav aria-label="Navigasi utama" className="flex flex-col gap-4">
+    <nav id={id} aria-label="Navigasi utama" className="flex flex-col gap-4">
       {NAV_GROUPS.map((group) => (
         <div key={group.label} className="space-y-1">
           <p className="px-3 text-[0.6875rem] font-semibold tracking-wider text-muted-foreground uppercase">

@@ -52,4 +52,7 @@ Items deliberately deferred. None of them blocks phase 1.
 - Dashboard month summary.
 - Excel `.xlsx` export for the Laporan menu (ADR 0027); the Laporan menu + PDF
   export are implemented (ADR 0026–0038).
+- Onboarding NextStepJS for Bendahara and Ketua RT (8-step internal tour,
+  Panduan replay button): implemented and verified locally, not yet
+  committed/pushed/deployed (ADR 0039–0047).
 - Parallel run and locking the ledger tabs for manual editing.

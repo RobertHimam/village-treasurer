@@ -32,6 +32,7 @@ export function MobileNav({
           <Dialog.Trigger asChild>
             <button
               type="button"
+              id="tour-menu-button"
               aria-label="Buka menu navigasi"
               className="inline-flex size-11 items-center justify-center rounded-md border border-input text-foreground transition-colors hover:bg-muted"
             >
@@ -65,10 +66,18 @@ export function MobileNav({
             </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto">
-              <SidebarNav onNavigate={() => setOpen(false)} />
+              <SidebarNav
+                id="tour-drawer-nav"
+                onNavigate={() => setOpen(false)}
+              />
             </div>
 
-            <SidebarFooter email={email} role={role} roleLabel={roleLabel} />
+            <SidebarFooter
+              email={email}
+              role={role}
+              roleLabel={roleLabel}
+              onNavigate={() => setOpen(false)}
+            />
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>

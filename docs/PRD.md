@@ -2,7 +2,7 @@
 
 **Status:** v1 scope locked; data architecture revised 1 December 2026 (Sheets as the database)
 **Product owner:** Bendahara RT 31
-**Last updated:** 18 December 2026
+**Last updated:** 19 December 2026
 
 ---
 
@@ -44,6 +44,7 @@ The app writes to the spreadsheet through the Google Sheets API under a single w
 
 - No approval flow. A transaction is final when saved (ADR 0002).
 - Both Bendahara and Ketua RT can open the **Laporan** menu at `/laporan` and download report PDFs; the menu is read-only for both roles and requires login (ADR 0030).
+- Both Bendahara and Ketua RT get the **Onboarding** tour after login, with content tailored to the role; the tour is read-only, and the **Panduan** button in the sidebar/drawer footer replays it at any time. The public `/iuran-warga` page is not part of onboarding (ADR 0039, 0045, §3.13).
 - Residents have no account and do not log in (ADR 0019).
 - Residents and the public can open the public **Halaman Iuran Warga** page at `/iuran-warga` without logging in (ADR 0019, 0025). It is read-only and shows active KK only: house number, head-of-household name, monthly dues status for the selected year, and a status legend. It does not show dues amounts, totals, payment dates, receipt numbers, or cash book data (ADR 0020–0024).
 - The public page adds no `warga` role or account. Supabase keeps only `bendahara` and `ketua_rt` accounts (ADR 0019).
@@ -195,6 +196,18 @@ Each card links to its filtered list.
 - Shown as a history page filterable by date and by book. Read-only for both roles.
 - Only actions through the app are recorded. If someone types directly in the spreadsheet there is no audit row; the app can only detect it through balance-chain validation (§4.3).
 
+### 3.13 Onboarding / Panduan penggunaan (ADR 0039–0047)
+
+- **Who and when:** both Bendahara and Ketua RT get a step-by-step **Onboarding** tour built with NextStepJS. It starts automatically once per account in each browser after login, on the first internal page loaded (currently `/transaksi`), until that account has completed or skipped it in that browser (ADR 0039, 0040, 0041).
+- **Steps (8):** Pembuka, Navigasi, Ringkasan, Transaksi, Iuran, Tunggakan, Laporan, and a closing step back on Ringkasan (ADR 0042, 0047). The navigation step introduces all sidebar groups and menus (Ringkasan, Kas, Iuran, Laporan, Data, including Transfer, Buku Kas, Tarif, KK, and Iuran Warga) without opening each page.
+- **Core pages visited:** Ringkasan (`/`), Transaksi (`/transaksi`), Iuran (`/iuran`), Tunggakan (`/tunggakan`), and Laporan (`/laporan`). Transfer, Buku Kas, Tarif, KK, and Iuran Warga are introduced only in the navigation step (ADR 0042).
+- **Role-specific content:** Bendahara sees steps about the **Catat transaksi** and **Terima iuran** actions; Ketua RT gets the read-only tour about reading data, monitoring arrears, and downloading reports, with no write buttons highlighted (ADR 0039). Both roles see the **Unduh PDF** step on Laporan.
+- **Completion and replay:** the seen status is stored in the browser's `localStorage` per account and tour version (`kasrt.onboarding.v1:<userId>`, no email), with no Supabase schema or permission change. **Selesai**, **Lewati**, and **Esc** all mark the tour as seen. The **Panduan** button in the sidebar/drawer footer replays the tour for the active role at any time without changing that status (ADR 0041, 0045).
+- **Ending:** finishing the tour leaves the user on Ringkasan; skipping or pressing Esc mid-tour stays on the current page (ADR 0047).
+- **Desktop vs phone:** at 1024px and up the navigation step highlights the sidebar; below 1024px (phone/tablet) it highlights the top-bar menu button and page content. The mobile drawer is not opened automatically; step order and content are the same (ADR 0044).
+- **Demo mode:** behaves like production; each demo role has its own storage key, so switching role in the demo banner starts that role's tour once if not yet seen (ADR 0046).
+- **Visual and read-only:** a custom tour card built from the app's Card/Button components and Lucide icons follows ADR 0016, with Indonesian labels (Lewati, Sebelumnya, Berikutnya, Selesai, "Langkah X dari Y") and 44px touch targets (ADR 0043). The tour never writes to Google Sheets, Supabase, or `AUDIT`; `/login` and `/iuran-warga` have no tour (ADR 0039, 0041).
+
 ---
 
 ## 4. Data model
@@ -312,7 +325,7 @@ No database import: the 2026 history is already in the sheet and stays there (AD
 
 | Aspect | Target |
 | --- | --- |
-| Stack | Next.js (App Router) + React + Tailwind + shadcn/ui + Google Sheets API (ADR 0014, 0015) |
+| Stack | Next.js (App Router) + React + Tailwind + shadcn/ui + Google Sheets API (ADR 0014, 0015); NextStepJS + `motion` for the internal onboarding tour (ADR 0039, 0043) |
 | Auth | Supabase Auth + `profiles` table (roles only); no business data in Supabase |
 | Hosting | Vercel for the app, Supabase cloud for auth (ADR 0013) |
 | Responsive | Phone screens from 360px up; dues input optimized for one hand |
@@ -399,5 +412,14 @@ Phase 5 is the go-live gate: the app is not used for real data until its balance
 | [0036](adr/0036-pdf-data-failure-policy.md) | PDF refused for corrupt data; light warnings still produce a PDF with notes |
 | [0037](adr/0037-report-tabs-single-page.md) | Four report tabs on one page at `/laporan` |
 | [0038](adr/0038-monthly-recap-source-boundary.md) | Monthly recap source follows the `mulai_catat_per_kk` boundary |
+| [0039](adr/0039-onboarding-for-bendahara-and-ketua-rt.md) | Onboarding for Bendahara and Ketua RT, content tailored per role; public `/iuran-warga` excluded |
+| [0040](adr/0040-onboarding-auto-start-once-and-replay.md) | Tour starts automatically once after login; Panduan button replays it |
+| [0041](adr/0041-onboarding-progress-in-local-storage.md) | Seen status in browser `localStorage` per account and tour version; Selesai/Lewati/Esc mark it seen; no Supabase change |
+| [0042](adr/0042-onboarding-tour-scope.md) | Tour covers the navigation step and five core pages: Ringkasan, Transaksi, Iuran, Tunggakan, Laporan |
+| [0043](adr/0043-onboarding-custom-card-visual.md) | Custom tour card using app components, ADR 0016 visual system, Lucide icons, Indonesian labels, no emoji |
+| [0044](adr/0044-onboarding-responsive-steps.md) | Responsive steps: desktop highlights the sidebar; below 1024px highlights the menu button and page content; drawer not opened automatically |
+| [0045](adr/0045-onboarding-help-button-in-footer.md) | Panduan button in the sidebar/drawer footer, available to both roles on all internal pages |
+| [0046](adr/0046-onboarding-in-demo-mode.md) | Demo mode behaves like production; each demo role has its own key and gets its tour once |
+| [0047](adr/0047-onboarding-tour-ends-on-ringkasan.md) | Tour ends with a closing step on Ringkasan; Lewati/Esc mid-tour stays on the current page |
 
 Glossary of terms: [GLOSSARY.md](../GLOSSARY.md)

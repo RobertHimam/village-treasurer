@@ -55,6 +55,7 @@ export default async function TransaksiPage({
     return (
       <div className="space-y-4">
         <PageHeader
+          id="tour-transaksi-header"
           title="Transaksi"
           description="Catat uang masuk dan keluar per buku kas."
         />
@@ -101,6 +102,7 @@ export default async function TransaksiPage({
     <WriteProvider>
       <div className="space-y-4">
         <PageHeader
+          id="tour-transaksi-header"
           title="Transaksi"
           description="Uang masuk dan keluar per buku kas, terbaru di atas."
           actions={
