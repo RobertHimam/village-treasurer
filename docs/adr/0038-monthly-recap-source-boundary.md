@@ -2,6 +2,8 @@
 
 **Status:** diterima 18 Desember 2026. Mengubah PRD §5.4; melanjutkan ADR 0003, ADR 0017, ADR 0026, ADR 0029.
 
+> **Klarifikasi 22 Desember 2026 (ADR 0049):** kartu **Rekap {Bulan Tahun}** di halaman Iuran adalah ringkasan bulan berjalan WIB dari kuitansi, bukan **Rekap Iuran Bulanan** di menu Laporan. Aturan batas `mulai_catat_per_kk` di ADR ini tetap berlaku untuk laporan dan tidak berubah.
+
 ## Konteks
 
 PRD §5.4 menyebut rekap iuran bulanan memakai `REKAP_LEGACY` untuk Jan–Jun 2026 dan `IURAN` untuk bulan-bulan setelahnya. Di spreadsheet nyata, `REKAP_LEGACY` berisi Jan–Nov 2026 dengan angka yang berbeda dari `IURAN`, sedangkan `IURAN` berisi baris Jan–Des 2026. Tab `PENGATURAN` mencatat `mulai_catat_per_kk = 2026-12-01`.

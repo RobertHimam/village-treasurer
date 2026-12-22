@@ -54,6 +54,9 @@ export function onboardingTourId(
 
 const POINTER_PADDING = 8;
 const POINTER_RADIUS = 4;
+// Extra clearance so the 8px spotlight ring above a target is never clipped
+// at the top edge of the viewport.
+const SCROLL_OFFSET = 12;
 
 function stepIcon(Icon: LucideIcon) {
   return <Icon className="size-5" aria-hidden="true" />;
@@ -188,6 +191,7 @@ function buildSteps(
       disableInteraction: true,
       pointerPadding: POINTER_PADDING,
       pointerRadius: POINTER_RADIUS,
+      scrollOffset: SCROLL_OFFSET,
       nextRoute: "/",
     },
     {
@@ -200,6 +204,7 @@ function buildSteps(
       disableInteraction: true,
       pointerPadding: POINTER_PADDING,
       pointerRadius: POINTER_RADIUS,
+      scrollOffset: SCROLL_OFFSET,
       nextRoute: "/transaksi",
     },
     {
@@ -212,6 +217,7 @@ function buildSteps(
       disableInteraction: true,
       pointerPadding: POINTER_PADDING,
       pointerRadius: POINTER_RADIUS,
+      scrollOffset: SCROLL_OFFSET,
       prevRoute: "/",
       nextRoute: "/iuran",
     },
@@ -225,6 +231,7 @@ function buildSteps(
       disableInteraction: true,
       pointerPadding: POINTER_PADDING,
       pointerRadius: POINTER_RADIUS,
+      scrollOffset: SCROLL_OFFSET,
       prevRoute: "/transaksi",
       nextRoute: "/tunggakan",
     },
@@ -238,6 +245,7 @@ function buildSteps(
       disableInteraction: true,
       pointerPadding: POINTER_PADDING,
       pointerRadius: POINTER_RADIUS,
+      scrollOffset: SCROLL_OFFSET,
       prevRoute: "/iuran",
       nextRoute: "/laporan",
     },
@@ -251,6 +259,7 @@ function buildSteps(
       disableInteraction: true,
       pointerPadding: POINTER_PADDING,
       pointerRadius: POINTER_RADIUS,
+      scrollOffset: SCROLL_OFFSET,
       prevRoute: "/tunggakan",
       nextRoute: "/",
     },

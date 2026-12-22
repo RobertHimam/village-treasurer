@@ -2,9 +2,22 @@
 
 import { useActionState, useEffect, useState } from "react";
 import type { ActionState } from "@/lib/server/action-result";
-import { Pencil, Trash2 } from "lucide-react";
+import {
+  BookOpen,
+  Flag,
+  HeartHandshake,
+  Pencil,
+  Trash2,
+  Wallet,
+} from "lucide-react";
 import { deleteBookAction, updateBookAction } from "@/app/actions/books";
 import { FieldError, FormMessage } from "@/components/form-message";
+import {
+  useClearWriteSuccess,
+  useLatestMutationFeedback,
+  useWriteClearSuccess,
+  useWriteResetSignal,
+} from "@/components/shell/write-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,13 +26,23 @@ import { TableCell, TableRow } from "@/components/ui/table";
 import { formatRupiah } from "@/lib/domain/money";
 import type { Book } from "@/lib/domain/types";
 import { IDLE_STATE } from "@/lib/server/action-result";
+import { cn } from "@/lib/utils";
 
 interface Props {
   book: Book;
   balance: number;
   transactionCount: number;
   canWrite: boolean;
+  index?: number;
 }
+
+const ICONS = [Wallet, HeartHandshake, Flag, BookOpen];
+const TONES = [
+  "bg-blue-soft text-blue",
+  "bg-emerald-soft text-emerald",
+  "bg-amber-soft text-amber",
+  "bg-rose-soft text-rose",
+];
 
 interface RowState {
   editing: boolean;
@@ -47,19 +70,18 @@ function useBookRowState(book: Book): RowState {
     IDLE_STATE,
   );
   const [dismissed, setDismissed] = useState<ActionState | null>(null);
+  useClearWriteSuccess(updateState);
+  useClearWriteSuccess(deleteState);
+  const latestFeedback = useLatestMutationFeedback(updateState, deleteState);
 
   useEffect(() => {
     if (updateState.status === "success") setEditing(false);
   }, [updateState]);
 
-  const visibleUpdate =
-    updateState.status !== "idle" && dismissed !== updateState
-      ? updateState
-      : null;
-  const visibleDelete =
-    deleteState.status !== "idle" && dismissed !== deleteState
-      ? deleteState
-      : null;
+  const visibleFeedback =
+    latestFeedback && dismissed !== latestFeedback ? latestFeedback : null;
+  const visibleUpdate = visibleFeedback === updateState ? updateState : null;
+  const visibleDelete = visibleFeedback === deleteState ? deleteState : null;
 
   return {
     editing,
@@ -87,8 +109,13 @@ function BookEditForm({
   transactionCount: number;
   state: RowState;
 }) {
+  const clearSuccess = useWriteClearSuccess();
   return (
-    <form action={state.updateAction} className="space-y-3 py-2">
+    <form
+      action={state.updateAction}
+      onSubmit={() => clearSuccess()}
+      className="space-y-3 py-2"
+    >
       <input type="hidden" name="id" value={book.id} />
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1">
@@ -113,7 +140,7 @@ function BookEditForm({
           />
           <FieldError message={state.updateState.fieldErrors?.tab} />
           {transactionCount > 0 ? (
-            <p className="text-xs text-muted-foreground">
+            <p className="text-[11px] text-muted-foreground">
               Tab terkunci karena buku sudah punya transaksi.
             </p>
           ) : null}
@@ -128,19 +155,20 @@ function BookEditForm({
           maxLength={300}
         />
       </div>
-      <label className="flex min-h-11 items-center gap-2 text-sm">
+      <label className="flex min-h-11 items-center gap-2 text-[13px]">
         <input type="checkbox" name="active" defaultChecked={book.active} />
         Aktif (bisa dipilih untuk transaksi baru)
       </label>
       <FormMessage state={state.updateState} />
       <div className="flex gap-2">
-        <Button type="submit" disabled={state.updating}>
+        <Button type="submit" disabled={state.updating} className="min-h-11">
           {state.updating ? "Menyimpan…" : "Simpan"}
         </Button>
         <Button
           type="button"
           variant="outline"
           onClick={() => state.setEditing(false)}
+          className="min-h-11"
         >
           Batal
         </Button>
@@ -160,6 +188,7 @@ function BookActions({
   canWrite: boolean;
   state: RowState;
 }) {
+  const clearSuccess = useWriteClearSuccess();
   if (!canWrite) {
     return <span className="text-xs text-muted-foreground">—</span>;
   }
@@ -173,14 +202,16 @@ function BookActions({
         className="min-h-11 min-w-11"
       >
         <Pencil />
-        <span className="hidden sm:inline">Edit</span>
+        <span className="sr-only">Edit</span>
       </Button>
       <form
         action={state.deleteAction}
         onSubmit={(event) => {
           if (!window.confirm(`Hapus buku ${book.name}?`)) {
             event.preventDefault();
+            return;
           }
+          clearSuccess();
         }}
       >
         <input type="hidden" name="id" value={book.id} />
@@ -194,10 +225,10 @@ function BookActions({
               ? "Buku dengan transaksi tidak bisa dihapus; nonaktifkan saja."
               : "Hapus buku"
           }
-          className="min-h-11 min-w-11"
+          className="min-h-11 min-w-11 text-muted-foreground hover:text-rose"
         >
           <Trash2 />
-          <span className="hidden sm:inline">Hapus</span>
+          <span className="sr-only">Hapus</span>
         </Button>
       </form>
     </div>
@@ -223,14 +254,41 @@ function BusyMessage({ state }: { state: RowState }) {
 }
 
 /** Desktop table row. */
-export function BookRow({ book, balance, transactionCount, canWrite }: Props) {
+export function BookRow(props: Props) {
+  const resetSignal = useWriteResetSignal();
+  return <BookRowInner key={resetSignal} {...props} />;
+}
+
+function BookRowInner({
+  book,
+  balance,
+  transactionCount,
+  canWrite,
+  index = 0,
+}: Props) {
   const state = useBookRowState(book);
+  const Icon = ICONS[index % ICONS.length] ?? Wallet;
+  const tone = TONES[index % TONES.length] ?? TONES[0];
 
   return (
     <>
       <TableRow>
-        <TableCell className="font-medium">{book.name}</TableCell>
-        <TableCell className="font-mono text-xs">{book.tab}</TableCell>
+        <TableCell className="font-semibold text-ink">
+          <span className="flex items-center gap-2.5">
+            <span
+              className={cn(
+                "flex size-8 shrink-0 items-center justify-center rounded-lg",
+                tone,
+              )}
+            >
+              <Icon className="size-4" aria-hidden="true" />
+            </span>
+            {book.name}
+          </span>
+        </TableCell>
+        <TableCell className="font-mono text-[11px] text-muted-foreground">
+          {book.tab}
+        </TableCell>
         <TableCell className="max-w-[16rem] truncate" title={book.description}>
           {book.description || "—"}
         </TableCell>
@@ -239,7 +297,7 @@ export function BookRow({ book, balance, transactionCount, canWrite }: Props) {
             {state.statusLabel}
           </Badge>
         </TableCell>
-        <TableCell className="text-right tabular-nums">
+        <TableCell className="text-right font-semibold tabular-nums">
           {formatRupiah(balance)}
         </TableCell>
         <TableCell className="text-right tabular-nums">
@@ -257,7 +315,7 @@ export function BookRow({ book, balance, transactionCount, canWrite }: Props) {
 
       {state.editing ? (
         <TableRow>
-          <TableCell colSpan={7} className="bg-muted/40">
+          <TableCell colSpan={canWrite ? 7 : 6} className="bg-muted/40">
             <BookEditForm
               book={book}
               transactionCount={transactionCount}
@@ -269,7 +327,7 @@ export function BookRow({ book, balance, transactionCount, canWrite }: Props) {
 
       {state.visibleUpdate || state.visibleDelete ? (
         <TableRow>
-          <TableCell colSpan={7}>
+          <TableCell colSpan={canWrite ? 7 : 6}>
             <BusyMessage state={state} />
           </TableCell>
         </TableRow>
@@ -279,36 +337,56 @@ export function BookRow({ book, balance, transactionCount, canWrite }: Props) {
 }
 
 /** Phone card, same data and actions without a horizontal scroll. */
-export function BookCard({ book, balance, transactionCount, canWrite }: Props) {
+export function BookCard(props: Props) {
+  const resetSignal = useWriteResetSignal();
+  return <BookCardInner key={resetSignal} {...props} />;
+}
+
+function BookCardInner({
+  book,
+  balance,
+  transactionCount,
+  canWrite,
+  index = 0,
+}: Props) {
   const state = useBookRowState(book);
+  const Icon = ICONS[index % ICONS.length] ?? Wallet;
+  const tone = TONES[index % TONES.length] ?? TONES[0];
 
   return (
-    <li className="space-y-3 rounded-md border border-border bg-card p-3">
+    <li className="space-y-3 rounded-xl border border-line/80 bg-card p-3">
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-sm font-semibold">{book.name}</p>
-          <p className="truncate font-mono text-xs text-muted-foreground">
-            {book.tab}
-          </p>
+        <div className="flex min-w-0 items-center gap-3">
+          <span
+            className={cn(
+              "flex size-10 shrink-0 items-center justify-center rounded-xl",
+              tone,
+            )}
+          >
+            <Icon className="size-4" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-[13px] font-semibold text-ink">
+              {book.name}
+            </p>
+            <p className="truncate text-[10px] text-muted-foreground">
+              {book.tab} ·{" "}
+              {book.active ? `${transactionCount} transaksi` : "nonaktif"}
+            </p>
+          </div>
         </div>
-        <Badge variant={book.active ? "default" : "secondary"}>
-          {state.statusLabel}
-        </Badge>
+        {book.active ? null : <Badge variant="secondary">Nonaktif</Badge>}
       </div>
 
-      <dl className="grid grid-cols-2 gap-2 text-sm">
-        <div>
-          <dt className="text-xs text-muted-foreground">Saldo</dt>
-          <dd className="font-semibold tabular-nums">{formatRupiah(balance)}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-muted-foreground">Transaksi</dt>
-          <dd className="font-semibold tabular-nums">{transactionCount}</dd>
-        </div>
-      </dl>
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-[11px] text-muted-foreground">Saldo</span>
+        <span className="text-[15px] font-bold tabular-nums text-ink">
+          {formatRupiah(balance)}
+        </span>
+      </div>
 
       {book.description ? (
-        <p className="text-xs text-muted-foreground">{book.description}</p>
+        <p className="text-[11px] text-muted-foreground">{book.description}</p>
       ) : null}
 
       <BookActions
@@ -319,7 +397,7 @@ export function BookCard({ book, balance, transactionCount, canWrite }: Props) {
       />
 
       {state.editing ? (
-        <div className="rounded-md border border-border bg-muted/40 p-3">
+        <div className="rounded-xl border border-line bg-muted/40 p-3">
           <BookEditForm
             book={book}
             transactionCount={transactionCount}

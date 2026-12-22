@@ -1,7 +1,7 @@
 # Rancangan — Halaman Iuran Warga
 
 **Status:** disetujui 18 Desember 2026.
-**Sumber keputusan:** ADR 0019–0025, `GLOSSARY.md`, PRD §3.4–3.6 dan §5.4, ADR 0011, 0016, 0017, 0018.
+**Sumber keputusan:** ADR 0019–0025, `GLOSSARY.md`, PRD §3.4–3.6 dan §5.4, ADR 0011, 0017, 0018, 0048 (menggantikan ADR 0016 untuk tampilan).
 
 ## 1. Ringkasan
 
@@ -63,8 +63,12 @@ Untuk setiap sel KK × bulan, periksa berurutan (ADR 0021, 0024):
 
 ## 7. Tampilan dan perilaku
 
-- Ikuti sistem visual ADR 0016 (IBM Plex Sans, navy/biru/emas, light mode, radius 0.25rem) dan pola matriks Tunggakan (simbol/teks per sel, bukan warna saja, dengan teks pembaca layar).
-- Responsif mulai 360px; tabel 12 bulan memakai gulir horizontal.
+- Ikuti sistem visual **ADR 0048** (Inter, canvas `#F6F8FB`, kartu `rounded-2xl`, aksen biru/navy, light mode; ADR 0016 sudah digantikan) dan pola matriks Tunggakan (simbol/teks per sel, bukan warna saja, dengan teks pembaca layar).
+- **Topbar publik:** header putih berisi identitas RT 31 / RW 06 dan judul **Iuran Warga**. Pemilih tahun memakai pil `Segmented` di desktop dan dropdown GET (`components/public-dues/public-year-select.tsx`) di mobile, tetap membawa `?tahun=YYYY` (ADR 0022).
+- **Legenda** menjelaskan lima status di halaman: Lunas, Belum lunas, Tidak tercatat, Belum jatuh tempo, dan Belum ada tarif.
+- **Tabel 12 bulan:** di desktop tabel penuh; di mobile kolom identitas (nomor rumah dan nama) tetap menempel di kiri (`sticky`) saat tabel digulir horizontal, dan tampilan otomatis menggulir ke bulan terbaru saat dimuat. Januari–Desember tetap ada di DOM (bukan dihapus di mobile).
+- Halaman tetap `noindex`, tanpa sidebar/topbar admin, tanpa tur onboarding, tanpa nominal, nomor kuitansi, ID internal, atau data kas (ADR 0023, 0025). Aturan akses dan privasi ADR 0019–0025 tidak berubah.
+- Responsif mulai 360px.
 - Saat data gagal dibaca atau Sheets belum siap, halaman publik menampilkan pesan ramah tanpa detail internal/konfigurasi.
 - Cache baca 60 detik yang ada tetap berlaku (PRD 4.3).
 
@@ -86,5 +90,5 @@ Untuk setiap sel KK × bulan, periksa berurutan (ADR 0021, 0024):
 
 ## 10. Sebelum dibuka ke warga
 
-- Aplikasi saat ini hanya berjalan lokal. Tautan `/iuran-warga` baru bisa dibuka warga dari perangkat masing-masing setelah aplikasi di-deploy (Vercel) dengan variabel lingkungan yang sama.
-- Setelah rancangan ini disetujui: PRD §2 (peran) dan §7 (di luar lingkup) diperbarui sesuai ADR 0019.
+- Halaman sudah di-deploy ke Vercel (domain utama `https://admin-rt-31.vercel.app`, alamat `/iuran-warga`) dan PRD §2 (peran) serta §7 (di luar lingkup) sudah diperbarui sesuai ADR 0019.
+- Penyesuaian tampilan 22 Desember 2026 mengikuti ADR 0048 (Inter, topbar publik, pemilih tahun mobile, legenda lima status, kolom identitas sticky); aturan data, status, dan privasi tidak berubah.

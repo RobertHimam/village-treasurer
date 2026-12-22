@@ -2,7 +2,7 @@
 
 **Status:** v1 scope locked; data architecture revised 1 December 2026 (Sheets as the database)
 **Product owner:** Bendahara RT 31
-**Last updated:** 19 December 2026
+**Last updated:** 22 December 2026
 
 ---
 
@@ -79,6 +79,7 @@ Required fields per transaction:
 - The running balance is computed from transactions + opening balance, not stored as an editable number. In the sheet, each new row carries the formula `=E{row-1}+C{row}-D{row}`.
 - **Edit** is allowed at any time; every change is recorded in the audit log (old value → new value).
 - **Delete** is allowed only for the last transaction in its book (ADR 0009).
+- Existing rows without an `ID` (legacy spreadsheet rows) are read-only and marked **Baris lama** in the transaction list; new rows written by the app can be edited or deleted as usual (ADR 0050).
 
 ### 3.3 Transfers between books
 
@@ -87,6 +88,7 @@ Required fields per transaction:
 - Source book ≠ destination book. Amount > 0 and must not exceed the source book's balance (warning; can be forced after confirmation).
 - A transfer is **not** counted as income or expense in the consolidated recap.
 - Deleting either side deletes its pair.
+- On the Transfer page, transfers in **Transfer terakhir** are grouped by the AUDIT transfer status (`groupId`), not guessed from date, amount, or description; a pair whose status is incomplete is marked **Transfer belum lengkap**. History includes rows from inactive books, while balance cards and the transfer form use active books only. If the data cannot be read, history, balances, and form are hidden behind a clear message (ADR 0050).
 
 ### 3.4 KK master data
 
@@ -120,11 +122,19 @@ Four columns only:
 - A payment can be recorded at any time, including for past periods (arrears settled).
 - The date received is different from the period paid; both are stored.
 
+**Iuran page summary (ADR 0049)**
+
+- The Iuran page shows four KPIs (collected this month, total receipts, KK in arrears for the current year, active KK) and a **Rekap {Bulan Tahun}** card for the current WIB month computed from real receipts by `buildMonthlyRecap`:
+  - target = current period rate × active KK; collected = total receipts dated in the current WIB month; N of M = unique active KK with a receipt that month; percent with one decimal comma; variance = collected − target; split across Kas RT, DANSOS, Kas 17-an.
+  - If no rate exists for the month, the card says so ("Belum ada tarif…") instead of showing a fake zero; read failures show an error, not invented numbers.
+- This Iuran page card is not the **Rekap Iuran Bulanan** report in the Laporan menu (§3.9, §5.4); the report keeps the `mulai_catat_per_kk` source boundary.
+
 **Kuitansi**
 
 - Number format `KT-YYYYMM-####`, unique, not editable.
 - Shown on screen after saving: number, KK name, periods paid, split detail, total, date, treasurer name.
 - Can be reopened at any time from the KK's payment history.
+- Laid out as a white card (max 760px) with organisation header and address ("Perum Surya Residence · Damarsi, Buduran, Sidoarjo"), two info boxes, a period table (desktop) or list (mobile), a validity note, and the Bendahara signature block. Printing the receipt keeps it clean: shell sidebar, topbar, mobile bars, and helper banners are hidden (ADR 0048).
 
 ### 3.6 Arrears
 
@@ -137,6 +147,7 @@ Rules:
 
 - Counts only periods already past, and only KK that were active during that period.
 - The current month is not counted as arrears until the month ends.
+- The page uses a Daftar/Matriks segmented control and a year selector (current year and the two previous years) kept in the URL. On phones, the Daftar view shows the first five KK with **Lihat riwayat** (the unpaid periods from `entry.unpaid`) per row and **Tampilkan semua**; the Matriks view keeps horizontal scroll with sticky header and first column (ADR 0018, 0048).
 
 ### 3.7 Routine expenses
 
@@ -173,7 +184,7 @@ The **Laporan** menu lives at `/laporan` and has four tabs on one page (ADR 0026
 - **PDF:** every report has **Unduh PDF**; the server builds the PDF from the same data and calculation as the screen and sends it as a `.pdf` file download, with no browser print dialog (ADR 0028). The PDF carries the letterhead (RT 31 / RW 06, Perum Surya Residence, Damarsi Buduran Sidoarjo), the report title, the period or reference date, page numbers, and signature lines for the Ketua RT and Bendahara (titles only, no names; ADR 0035).
 - **Failure policy:** the PDF is refused for corrupt data (Sheets read failure, broken balance chain, empty ledger row) with a readable message; light warnings (period without a rate, no arrears, no transactions) still produce a PDF with a note (ADR 0036).
 - **Excel deferred:** export to **Excel (.xlsx)** is deferred to a later stage; ADR 0003 (screen + Excel + PDF from the same query) remains the long-term target (ADR 0027).
-- Figures on screen and in the PDF come from the same query.
+- Figures on screen and in the PDF come from the same query. The Laporan page shows the **"Angka layar = angka PDF"** chip only when the PDF is actually available for the current tab/period (not blocked by corrupt data); this chip is a UI cue only. The redesign (ADR 0048) does not change the PDF format, route, or contents.
 
 ### 3.10 Fiscal year (ADR 0004)
 
@@ -181,14 +192,16 @@ The **Laporan** menu lives at `/laporan` and has four tabs on one page (ADR 0026
 - When a new year starts, each book's closing balance becomes its opening balance for the following year, recorded as an "Saldo Awal" (opening balance) entry dated 1 January.
 - Last year's history stays intact and remains reportable.
 
-### 3.11 Dashboard (ADR 0008)
+### 3.11 Dashboard / Ringkasan (ADR 0008, 0049)
 
-Order from the top:
+The home page at `/` is **Ringkasan**, readable by both roles. From the top (desktop):
 
-1. **Current month summary cards** — consolidated balance, dues collected vs target, number of KK unpaid, total spending this month.
-2. **Table of the last 10 transactions** across books, with the book name on each row.
+1. **Four KPI cards** — Total saldo (sum of book balances), Iuran bulan ini (total receipts dated in the current WIB month), Tunggakan {tahun} (total arrears from `getArrears`), and KK aktif.
+2. **Saldo per buku** — balance of each book with a segmented bar of its share.
+3. **Tunggakan teratas** — the five households with the largest arrears from `getArrears` (full list in `/tunggakan`).
+4. **Transaksi terbaru** — the five latest transaction rows across books, each showing its book name.
 
-Each card links to its filtered list.
+On phones the total balance appears first as a navy hero card with a compact per-book legend (`formatRupiahCompact`) and compact KPI tiles; the same sections follow. Empty, unconfigured, and read-error states say so plainly; no sample figures are shown. Quick actions (**Catat transaksi**, **Terima iuran**) appear only for the Bendahara.
 
 ### 3.12 Audit log
 
@@ -206,7 +219,41 @@ Each card links to its filtered list.
 - **Ending:** finishing the tour leaves the user on Ringkasan; skipping or pressing Esc mid-tour stays on the current page (ADR 0047).
 - **Desktop vs phone:** at 1024px and up the navigation step highlights the sidebar; below 1024px (phone/tablet) it highlights the top-bar menu button and page content. The mobile drawer is not opened automatically; step order and content are the same (ADR 0044).
 - **Demo mode:** behaves like production; each demo role has its own storage key, so switching role in the demo banner starts that role's tour once if not yet seen (ADR 0046).
-- **Visual and read-only:** a custom tour card built from the app's Card/Button components and Lucide icons follows ADR 0016, with Indonesian labels (Lewati, Sebelumnya, Berikutnya, Selesai, "Langkah X dari Y") and 44px touch targets (ADR 0043). The tour never writes to Google Sheets, Supabase, or `AUDIT`; `/login` and `/iuran-warga` have no tour (ADR 0039, 0041).
+- **Visual and read-only:** a custom tour card built from the app's Card/Button components and Lucide icons follows the ADR 0048 visual system (Inter, `rounded-2xl`, new blue/navy tokens), with Indonesian labels (Lewati, Sebelumnya, Berikutnya, Selesai, "Langkah X dari Y") and 44px touch targets (ADR 0043, 0048). The card steps with `scrollOffset: 12` so the spotlight ring is not clipped at the viewport top; while a tour is active the background is `inert`; on close, focus returns to the trigger, or to the visible **Panduan** button (desktop) / menu button (phone) when there is no visible trigger. A target hidden by a resize mid-tour does not restart the tour; the card is shifted back inside the viewport. The tour never writes to Google Sheets, Supabase, or `AUDIT`; `/login` and `/iuran-warga` have no tour (ADR 0039, 0041).
+
+### 3.14 UI/UX: visual system, shell, and page behaviour (ADR 0016 superseded by ADR 0048–0050)
+
+**Visual system (ADR 0048).** Applies to every screen on the canvas: internal pages, `/login`, `/iuran-warga`, receipts, write sheets, onboarding cards, and the demo banner. Report PDFs (`/laporan/pdf`) do not change.
+
+- **Type:** Inter via `next/font/google` (self-hosted; CSP `font-src 'self' data:` unchanged), with system sans fallback.
+- **Colours (light mode):** canvas `#F6F8FB`, surface `#FFFFFF`, ink `#0F172A`, ink-soft `#334155`, muted `#64748B`, border `#E2E8F0`, line-soft `#EEF2F6`, blue `#2563EB` / blue-soft `#EFF6FF`, navy `#0B1B33`, emerald `#059669` / emerald-soft `#ECFDF5`, rose `#E11D48` / rose-soft `#FFF1F2`, amber `#D97706` / amber-soft `#FFFBEB`.
+- **Components:** cards `rounded-2xl` with `shadow-card`; controls `h-11 rounded-lg`; pills/badges `rounded-full`; Lucide icons; no emoji, glass, or gradients. Sheet forms open as a right-side panel from `sm` up and as a bottom sheet on phones.
+- **Focus, touch, motion:** soft blue focus ring (visible outline and 4px ring on controls); touch targets at least 44px; numbers use `tabular-nums`. Page enter 220ms (`app/(app)/template.tsx`), sheet/drawer 280ms `cubic-bezier(0.22, 1, 0.36, 1)`, micro transitions 150ms; `prefers-reduced-motion: reduce` sets animation/transition durations to 0ms.
+
+**Shell (ADR 0018 as amended by ADR 0048).**
+
+- **Desktop (≥1024px):** white 240px sidebar with groups RINGKASAN, KAS, IURAN, LAPORAN, DATA (Ringkasan; Transaksi, Transfer, Buku Kas; Iuran, Tunggakan, Tarif, Iuran Warga; Laporan; KK). Active item is blue on blue-soft. Footer: initial avatar, email, role pill, **Panduan**, **Keluar**. A 56px topbar shows the long Indonesian date (WIB, `formatDateLongID`, e.g. "Selasa, 22 Desember 2026") and a status chip from the server: production shows **"Tersinkron dengan spreadsheet"** (emerald dot), demo shows **"Mode demo"** (amber dot). The chip reflects the app mode, not a live sync check. There is no bell icon because the app has no notifications.
+- **Phone/tablet (<1024px):** app bar with brand and 44px menu button (`#tour-menu-button`) opening the left drawer (`#tour-drawer-nav`, containing navigation, account, **Panduan**, **Keluar**), plus a fixed bottom tab bar with five items: Ringkasan, Transaksi, Iuran, Laporan, Menu (opens the same drawer; no duplicate ids). Content has safe bottom padding; there is no status chip on mobile.
+- **Demo banner:** amber, at the very top, one compact line ("Mode demo: data sementara" on phones), with role switch; it never reaches production.
+
+**Pages and new behaviour.**
+
+- **Transaksi:** book tabs stay in the URL (`?buku=`); KPI row (book balance, transaction count, total in, total out for the current year); desktop table and phone cards; legacy rows without an `ID` carry the **Baris lama** badge and are read-only; **Catat transaksi** opens in a sheet. Form feedback patterns follow ADR 0050 (see below).
+- **Transfer:** three balance cards for active books; **Transfer terakhir** grouped from AUDIT transfer status (ADR 0050); the form uses active books only; if data fails to load, history, balances, and form are hidden with an explanatory message.
+- **Buku Kas, Tarif, KK:** same data and actions with the new visual system; KPI tiles per page and phone cards instead of wide tables; the KK list keeps its existing search/filter behaviour.
+- **Iuran:** KPI row and the **Rekap {Bulan Tahun}** card (§3.5); receipt list; **Terima iuran** sheet with period chips, automatic nominal, and the existing idempotency key. A server error on the form is not forced in browser tests; read failures show an error state, not zero figures.
+- **Tunggakan:** Daftar/Matriks segment and year pills (current year and two previous years) in the URL; on phones the Daftar view shows the first five KK with **Lihat riwayat** from `entry.unpaid` and **Tampilkan semua**; Matriks keeps horizontal scroll with sticky header and first column.
+- **Laporan:** four tabs, GET period/book filters, one primary **Unduh PDF** per active tab, and the **"Angka layar = angka PDF"** chip only when the PDF is available; screen numbers and PDF are unchanged (ADR 0026–0038).
+- **Kuitansi:** white card max 760px, organisation header and address, two info boxes, period table/list, validity note and Bendahara signature; print CSS hides the shell and helper banners.
+- **Login:** split screen, navy brand panel on the left and **Masuk** card on the right, with a show/hide password toggle; no self-registration, no shell, no tour.
+- **Iuran Warga:** white public topbar with desktop year pills and a GET year dropdown on phones; legend for the five statuses (Lunas, Belum lunas, Tidak tercatat, Belum jatuh tempo, Belum ada tarif); 12-month table on desktop and a phone matrix whose first column is sticky and which scrolls horizontally to the latest month while Jan–Des stay in the DOM; `noindex`; no nominal, receipt number, internal IDs, shell, or tour. Access and privacy rules are unchanged (ADR 0019–0025).
+
+**Form and feedback patterns (ADR 0050).**
+
+- Only the newest mutation result is shown where edit and delete have separate messages (`latestMutationFeedback` / `useLatestMutationFeedback`), so stale success messages never stack.
+- Form controls (radio, select, checkbox) resynchronise after an error or reset via `useActionSyncKey`; transaction edit fields are controlled and stale field errors disappear as soon as the field is edited (`useEditedActionFields`).
+- Closing or succeeding a sheet removes `?aksi=baru` via `hrefWithoutAksi` while keeping other parameters such as `?buku=` and `?kk=`.
+- No business logic, validation, URL scheme, auth, demo cookie, security header, spreadsheet schema, or write action changes are introduced by these UI patterns.
 
 ---
 
@@ -325,10 +372,11 @@ No database import: the 2026 history is already in the sheet and stays there (AD
 
 | Aspect | Target |
 | --- | --- |
-| Stack | Next.js (App Router) + React + Tailwind + shadcn/ui + Google Sheets API (ADR 0014, 0015); NextStepJS + `motion` for the internal onboarding tour (ADR 0039, 0043) |
+| Stack | Next.js (App Router) + React + Tailwind + shadcn/ui + Google Sheets API (ADR 0014, 0015); Inter via `next/font/google` and Lucide icons (ADR 0048); NextStepJS + `motion` for the internal onboarding tour (ADR 0039, 0043, 0048) |
 | Auth | Supabase Auth + `profiles` table (roles only); no business data in Supabase |
 | Hosting | Vercel for the app, Supabase cloud for auth (ADR 0013) |
-| Responsive | Phone screens from 360px up; dues input optimized for one hand |
+| Responsive | Phone screens from 360px up; dues input optimized for one hand; desktop sidebar/topbar from 1024px, phone app bar + drawer + bottom tab bar below 1024px (ADR 0044, 0048) |
+| Accessibility | Touch targets at least 44px, visible soft blue focus ring, status not conveyed by colour alone, `prefers-reduced-motion` respected (ADR 0043, 0048) |
 | Performance | Save 0.3–1.5 s (round-trip to Google); reads from cache < 300 ms; dashboard < 1 s with a warm cache |
 | Security | Service account on the server only; every action is role-checked on the server, not only in the UI; no RLS because the data is not in Postgres |
 | Backup | Google Sheets version history + weekly `.xlsx` export to separate storage |
@@ -399,6 +447,8 @@ Phase 5 is the go-live gate: the app is not used for real data until its balance
 | [0013](adr/0013-hosting-supabase-vercel.md) | Hosting on Supabase cloud + Vercel |
 | [0014](adr/0014-google-sheets-as-system-of-record.md) | Google Sheets as the database, Supabase for auth only |
 | [0015](adr/0015-sheet-schema-and-write-protocol.md) | Tab schema and write protocol |
+| [0016](adr/0016-visual-design-system.md) | Visual design system — **superseded by 0048** |
+| [0018](adr/0018-app-shell-and-list-first-layout.md) | App shell and list-first page layout — **amended by 0048–0050** |
 | [0026](adr/0026-reports-menu-and-scope.md) | Reports menu with four reports: Buku Kas, Rekap Iuran Bulanan, Tunggakan, Konsolidasi |
 | [0027](adr/0027-report-pdf-export-first.md) | PDF export first; Excel export deferred, ADR 0003 remains the long-term target |
 | [0028](adr/0028-server-generated-pdf-download.md) | PDF built on the server and downloaded as a file |
@@ -416,10 +466,13 @@ Phase 5 is the go-live gate: the app is not used for real data until its balance
 | [0040](adr/0040-onboarding-auto-start-once-and-replay.md) | Tour starts automatically once after login; Panduan button replays it |
 | [0041](adr/0041-onboarding-progress-in-local-storage.md) | Seen status in browser `localStorage` per account and tour version; Selesai/Lewati/Esc mark it seen; no Supabase change |
 | [0042](adr/0042-onboarding-tour-scope.md) | Tour covers the navigation step and five core pages: Ringkasan, Transaksi, Iuran, Tunggakan, Laporan |
-| [0043](adr/0043-onboarding-custom-card-visual.md) | Custom tour card using app components, ADR 0016 visual system, Lucide icons, Indonesian labels, no emoji |
+| [0043](adr/0043-onboarding-custom-card-visual.md) | Custom tour card using app components, ADR 0048 visual system, Lucide icons, Indonesian labels, no emoji |
 | [0044](adr/0044-onboarding-responsive-steps.md) | Responsive steps: desktop highlights the sidebar; below 1024px highlights the menu button and page content; drawer not opened automatically |
 | [0045](adr/0045-onboarding-help-button-in-footer.md) | Panduan button in the sidebar/drawer footer, available to both roles on all internal pages |
 | [0046](adr/0046-onboarding-in-demo-mode.md) | Demo mode behaves like production; each demo role has its own key and gets its tour once |
 | [0047](adr/0047-onboarding-tour-ends-on-ringkasan.md) | Tour ends with a closing step on Ringkasan; Lewati/Esc mid-tour stays on the current page |
+| [0048](adr/0048-ui-ux-redesign-ledger-clarity.md) | New visual system "Ledger clarity, built for one hand" (Inter, new tokens, motion) and shell: topbar status chip, mobile bottom tabs; supersedes ADR 0016; PDF unchanged |
+| [0049](adr/0049-derived-summary-from-real-data.md) | Ringkasan KPI/top arrears and Iuran page **Rekap {Bulan Tahun}** computed from real data with honest empty/error states |
+| [0050](adr/0050-derived-ui-state-patterns.md) | Transfer groups from AUDIT status; single latest mutation message, form control sync, edited-field error reset, contextual `?aksi=baru` cleanup |
 
 Glossary of terms: [GLOSSARY.md](../GLOSSARY.md)

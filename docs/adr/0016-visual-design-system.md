@@ -1,6 +1,6 @@
 # ADR 0016 — Visual design system
 
-**Status:** accepted 3 December 2026. Supplements ADR 0005 and PRD §6.
+**Status:** accepted 3 December 2026; **superseded by [ADR 0048](0048-ui-ux-redesign-ledger-clarity.md)** (22 December 2026). Isi historis dipertahankan sebagai catatan keputusan lama. Supplements ADR 0005 and PRD §6.
 
 ## Context
 

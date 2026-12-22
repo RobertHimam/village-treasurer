@@ -2,6 +2,8 @@
 
 **Status:** diterima 19 Desember 2026. Melanjutkan ADR 0016, ADR 0018, ADR 0042.
 
+> **Amandemen 22 Desember 2026 (ADR 0048):** rujukan sistem visual pindah ke ADR 0048. Kartu tur memakai token baru (Inter yang kini dimuat lewat `next/font/google`, `rounded-2xl`, `shadow-lg`, latar putih, aksen biru `blue-soft`/`blue`), label dan perilaku kontrol tetap; `scrollOffset` 12px dan perilaku fokus saat tur ditutup diatur di `docs/onboarding-nextstep.md`.
+
 ## Konteks
 
 Kartu bawaan NextStepJS memiliki tampilan dan teks kontrol berbahasa Inggris yang berbeda dari aplikasi. ADR 0016 mengunci sistem visual Minimalism & Swiss Style dengan palet navy/biru/emas, light mode, radius 0.25rem, tanpa gradient, glass, atau emoji.

@@ -68,6 +68,11 @@ describe("onboarding placement and shell contract (ADR 0039–0047)", () => {
     expect(provider).toContain("data-sidebar-scroll");
     expect(provider).toContain("restoreTourFocus");
     expect(provider).toContain("takeTourTrigger");
+    expect(provider).toContain("onboardingFallback");
+    expect(provider).toContain("restoreTourFocus(trigger, onboardingFallback())");
+    expect(provider).toContain('data-onboarding-help');
+    expect(provider).toContain('"tour-menu-button"');
+    expect(provider).toContain("rect.top < clearance");
 
     const controller = read("lib/onboarding/controller.ts");
     expect(controller).toContain("isDesktop === null");
@@ -119,6 +124,7 @@ describe("onboarding placement and shell contract (ADR 0039–0047)", () => {
     expect(help).toContain("canReplayTour");
     expect(help).toContain("isDesktopViewport");
     expect(help).toContain("rememberTourTrigger");
+    expect(help).toContain("data-onboarding-help");
   });
 
   it("wires the stable tour selectors in the shell and page headers", () => {

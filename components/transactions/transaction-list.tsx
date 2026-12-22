@@ -7,6 +7,13 @@ import {
   updateTransactionAction,
 } from "@/app/actions/transactions";
 import { FieldError, FormMessage } from "@/components/form-message";
+import {
+  useClearWriteSuccess,
+  useLatestMutationFeedback,
+  useWriteClearSuccess,
+} from "@/components/shell/write-panel";
+import { useActionSyncKey } from "@/hooks/use-action-sync-key";
+import { useEditedActionFields } from "@/hooks/use-edited-action-fields";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,7 +31,7 @@ import { formatDateID } from "@/lib/domain/date";
 import { formatRupiah } from "@/lib/domain/money";
 import type { LedgerRow } from "@/lib/domain/types";
 import type { TransferStatus } from "@/lib/sheets/service";
-import { IDLE_STATE } from "@/lib/server/action-result";
+import { IDLE_STATE, type ActionState } from "@/lib/server/action-result";
 import { cn } from "@/lib/utils";
 
 interface Props {
@@ -39,13 +46,155 @@ function amountLabel(row: LedgerRow): { text: string; className: string } {
   if (row.amountIn > 0) {
     return {
       text: `+${formatRupiah(row.amountIn)}`,
-      className: "text-emerald-700",
+      className: "text-emerald",
     };
   }
   return {
     text: `-${formatRupiah(row.amountOut)}`,
-    className: "text-rose-700",
+    className: "text-rose",
   };
+}
+
+function TransactionEditForm({
+  row,
+  bookId,
+  today,
+  updateState,
+  updateAction,
+  updating,
+  clearSuccess,
+  onCancel,
+}: {
+  row: LedgerRow;
+  bookId: string;
+  today: string;
+  updateState: ActionState;
+  updateAction: (formData: FormData) => void;
+  updating: boolean;
+  clearSuccess: () => void;
+  onCancel: () => void;
+}) {
+  const { markEdited, fieldErrors } = useEditedActionFields(updateState);
+  const syncKey = useActionSyncKey(updateState);
+  const uid = useId();
+  const [date, setDate] = useState(row.date);
+  const [type, setType] = useState<"in" | "out">(
+    row.amountOut > 0 ? "out" : "in",
+  );
+  const [amount, setAmount] = useState(
+    String(row.amountIn || row.amountOut),
+  );
+  const [description, setDescription] = useState(row.description);
+
+  return (
+    <div className="rounded-xl border border-blue/20 bg-blue-soft/60 p-4">
+      <h3 className="mb-3 text-sm font-bold text-ink">
+        Edit transaksi {formatDateID(row.date)}
+      </h3>
+      <form
+        action={updateAction}
+        onSubmit={() => clearSuccess()}
+        className="space-y-3"
+      >
+        <input type="hidden" name="id" value={row.id} />
+        <input type="hidden" name="bookId" value={bookId} />
+        <div className="grid gap-3 sm:grid-cols-4">
+          <div className="space-y-1">
+            <Label htmlFor={`${uid}-edit-date`}>Tanggal</Label>
+            <Input
+              id={`${uid}-edit-date`}
+              name="date"
+              type="date"
+              value={date}
+              max={today}
+              required
+              onChange={(event) => {
+                setDate(event.target.value);
+                markEdited("date");
+              }}
+              aria-invalid={Boolean(fieldErrors?.date)}
+            />
+            <FieldError message={fieldErrors?.date} />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor={`${uid}-edit-type`}>Jenis</Label>
+            <Select
+              key={`edit-type-${syncKey}`}
+              id={`${uid}-edit-type`}
+              name="type"
+              value={type}
+              onChange={(event) => {
+                setType(event.target.value as "in" | "out");
+                markEdited("type");
+              }}
+            >
+              <option value="in">Masuk</option>
+              <option value="out">Keluar</option>
+            </Select>
+            <FieldError message={fieldErrors?.type} />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor={`${uid}-edit-amount`}>Nominal</Label>
+            <Input
+              id={`${uid}-edit-amount`}
+              name="amount"
+              inputMode="numeric"
+              value={amount}
+              required
+              className="tabular-nums"
+              onChange={(event) => {
+                setAmount(event.target.value);
+                markEdited("amount");
+              }}
+              aria-invalid={Boolean(fieldErrors?.amount)}
+              aria-describedby={
+                fieldErrors?.amount ? `${uid}-edit-amount-error` : undefined
+              }
+            />
+            <div id={`${uid}-edit-amount-error`}>
+              <FieldError message={fieldErrors?.amount} />
+            </div>
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor={`${uid}-edit-description`}>Keterangan</Label>
+            <Input
+              id={`${uid}-edit-description`}
+              name="description"
+              value={description}
+              maxLength={200}
+              required
+              onChange={(event) => {
+                setDescription(event.target.value);
+                markEdited("description");
+              }}
+              aria-invalid={Boolean(fieldErrors?.description)}
+              aria-describedby={
+                fieldErrors?.description
+                  ? `${uid}-edit-description-error`
+                  : undefined
+              }
+            />
+            <div id={`${uid}-edit-description-error`}>
+              <FieldError message={fieldErrors?.description} />
+            </div>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" disabled={updating} className="min-h-11">
+            {updating ? "Menyimpan…" : "Simpan perubahan"}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11"
+            onClick={onCancel}
+          >
+            Batal
+          </Button>
+        </div>
+      </form>
+    </div>
+  );
 }
 
 export function TransactionList({
@@ -56,6 +205,7 @@ export function TransactionList({
   transfers,
 }: Props) {
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editBaseline, setEditBaseline] = useState<ActionState>(IDLE_STATE);
   const [updateState, updateAction, updating] = useActionState(
     updateTransactionAction,
     IDLE_STATE,
@@ -64,16 +214,27 @@ export function TransactionList({
     deleteTransactionAction,
     IDLE_STATE,
   );
-  const uid = useId();
+  useClearWriteSuccess(updateState);
+  useClearWriteSuccess(deleteState);
+  const clearSuccess = useWriteClearSuccess();
+  const latestFeedback = useLatestMutationFeedback(updateState, deleteState);
+  const topFeedback =
+    latestFeedback === updateState && latestFeedback.status === "error"
+      ? null
+      : latestFeedback;
 
   useEffect(() => {
     if (updateState.status === "success") setEditingId(null);
   }, [updateState]);
 
+  function openEditor(row: LedgerRow) {
+    setEditBaseline(updateState);
+    setEditingId(row.id);
+  }
+
   const editingRow = editingId
     ? rows.find((row) => row.id === editingId) ?? null
     : null;
-  // `rows` arrives newest-first, so take the maximum row number.
   const lastRowNumber = rows.reduce(
     (max, row) => Math.max(max, row.rowNumber),
     0,
@@ -81,7 +242,7 @@ export function TransactionList({
 
   if (rows.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground">
+      <p className="rounded-xl border border-line bg-muted/40 px-4 py-8 text-center text-[12.5px] text-muted-foreground">
         Belum ada transaksi di buku ini.
       </p>
     );
@@ -89,86 +250,20 @@ export function TransactionList({
 
   return (
     <div className="space-y-3">
-      {updateState.status !== "idle" && updateState.status !== "error" ? (
-        <FormMessage state={updateState} />
-      ) : null}
-      {deleteState.status !== "idle" ? (
-        <FormMessage state={deleteState} />
-      ) : null}
+      {topFeedback ? <FormMessage state={topFeedback} /> : null}
 
       {editingRow ? (
-        <div className="rounded-md border border-l-4 border-l-secondary bg-muted/40 p-4">
-          <h3 className="mb-3 text-sm font-semibold">
-            Edit transaksi {formatDateID(editingRow.date)}
-          </h3>
-          <form action={updateAction} className="space-y-3">
-            <input type="hidden" name="id" value={editingRow.id} />
-            <input type="hidden" name="bookId" value={bookId} />
-            <div className="grid gap-3 sm:grid-cols-4">
-              <div className="space-y-1">
-                <Label htmlFor={`${uid}-edit-date`}>Tanggal</Label>
-                <Input
-                  id={`${uid}-edit-date`}
-                  name="date"
-                  type="date"
-                  defaultValue={editingRow.date}
-                  max={today}
-                  required
-                />
-                <FieldError message={updateState.fieldErrors?.date} />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor={`${uid}-edit-type`}>Jenis</Label>
-                <Select
-                  id={`${uid}-edit-type`}
-                  name="type"
-                  defaultValue={editingRow.amountOut > 0 ? "out" : "in"}
-                >
-                  <option value="in">Masuk</option>
-                  <option value="out">Keluar</option>
-                </Select>
-                <FieldError message={updateState.fieldErrors?.type} />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor={`${uid}-edit-amount`}>Nominal</Label>
-                <Input
-                  id={`${uid}-edit-amount`}
-                  name="amount"
-                  inputMode="numeric"
-                  defaultValue={String(
-                    editingRow.amountIn || editingRow.amountOut,
-                  )}
-                  required
-                />
-                <FieldError message={updateState.fieldErrors?.amount} />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor={`${uid}-edit-description`}>Keterangan</Label>
-                <Input
-                  id={`${uid}-edit-description`}
-                  name="description"
-                  defaultValue={editingRow.description}
-                  maxLength={200}
-                  required
-                />
-                <FieldError message={updateState.fieldErrors?.description} />
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button type="submit" disabled={updating} className="min-h-11">
-                {updating ? "Menyimpan…" : "Simpan perubahan"}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11"
-                onClick={() => setEditingId(null)}
-              >
-                Batal
-              </Button>
-            </div>
-          </form>
-        </div>
+        <TransactionEditForm
+          key={editingRow.id}
+          row={editingRow}
+          bookId={bookId}
+          today={today}
+          updateState={updateState === editBaseline ? IDLE_STATE : updateState}
+          updateAction={updateAction}
+          updating={updating}
+          clearSuccess={clearSuccess}
+          onCancel={() => setEditingId(null)}
+        />
       ) : null}
 
       {/* Desktop table */}
@@ -178,8 +273,8 @@ export function TransactionList({
             <TableRow>
               <TableHead>Tanggal</TableHead>
               <TableHead>Keterangan</TableHead>
-              <TableHead className="text-right">Masuk</TableHead>
-              <TableHead className="text-right">Keluar</TableHead>
+              <TableHead className="text-right">Pemasukan</TableHead>
+              <TableHead className="text-right">Pengeluaran</TableHead>
               <TableHead className="text-right">Saldo</TableHead>
               {canWrite ? (
                 <TableHead className="text-right">Aksi</TableHead>
@@ -198,11 +293,14 @@ export function TransactionList({
                 (!transfer || transfer.deletable);
               return (
                 <TableRow key={row.id || `row-${row.rowNumber}`}>
-                  <TableCell className="tabular-nums">
+                  <TableCell className="text-muted-foreground tabular-nums">
                     {row.date ? formatDateID(row.date) : "—"}
                   </TableCell>
-                  <TableCell className="max-w-[18rem]">
-                    <span className="line-clamp-2" title={row.description}>
+                  <TableCell className="max-w-[22rem]">
+                    <span
+                      className="line-clamp-2 font-medium text-ink"
+                      title={row.description}
+                    >
                       {row.description || "—"}
                     </span>
                     <div className="mt-1 flex flex-wrap gap-1">
@@ -215,26 +313,26 @@ export function TransactionList({
                         </Badge>
                       ) : null}
                       {readOnly ? (
-                        <Badge variant="secondary">Hanya baca</Badge>
+                        <Badge variant="secondary">Baris lama</Badge>
                       ) : null}
                     </div>
                     {transfer && !transfer.complete ? (
-                      <p className="mt-1 text-xs text-destructive">
+                      <p className="mt-1 text-[11px] text-rose">
                         Pasangannya tidak ada. Hapus baris ini untuk
                         membersihkannya.
                       </p>
                     ) : null}
                   </TableCell>
-                  <TableCell className="text-right tabular-nums text-emerald-700">
+                  <TableCell className="text-right font-medium tabular-nums text-emerald">
                     {row.amountIn > 0 ? formatRupiah(row.amountIn) : "—"}
                   </TableCell>
-                  <TableCell className="text-right tabular-nums text-rose-700">
+                  <TableCell className="text-right font-medium tabular-nums text-rose">
                     {row.amountOut > 0 ? formatRupiah(row.amountOut) : "—"}
                   </TableCell>
                   <TableCell
                     className={cn(
-                      "text-right font-medium tabular-nums",
-                      row.balance < 0 && "text-destructive",
+                      "text-right font-bold tabular-nums",
+                      row.balance < 0 ? "text-rose" : "text-ink",
                     )}
                   >
                     {formatRupiah(row.balance)}
@@ -245,7 +343,7 @@ export function TransactionList({
                   {canWrite ? (
                     <TableCell>
                       {readOnly ? (
-                        <span className="text-xs text-muted-foreground">
+                        <span className="text-[11px] text-muted-foreground">
                           Baris lama
                         </span>
                       ) : (
@@ -253,8 +351,8 @@ export function TransactionList({
                           <Button
                             type="button"
                             variant="ghost"
-                            size="sm"
-                            onClick={() => setEditingId(row.id)}
+                            size="icon"
+                            onClick={() => openEditor(row)}
                             aria-label={`Edit transaksi ${row.description}`}
                             disabled={Boolean(transfer)}
                             title={
@@ -262,9 +360,9 @@ export function TransactionList({
                                 ? "Transfer tidak bisa diedit; hapus lalu buat ulang."
                                 : "Edit transaksi"
                             }
+                            className="min-h-11 min-w-11"
                           >
                             <Pencil />
-                            <span className="hidden sm:inline">Edit</span>
                           </Button>
                           <form
                             action={deleteAction}
@@ -276,7 +374,9 @@ export function TransactionList({
                                 : "Hapus transaksi terakhir ini?";
                               if (!window.confirm(message)) {
                                 event.preventDefault();
+                                return;
                               }
+                              clearSuccess();
                             }}
                           >
                             <input type="hidden" name="id" value={row.id} />
@@ -288,7 +388,7 @@ export function TransactionList({
                             <Button
                               type="submit"
                               variant="ghost"
-                              size="sm"
+                              size="icon"
                               disabled={!canDelete || deleting}
                               aria-label={`Hapus transaksi ${row.description}`}
                               title={
@@ -298,9 +398,9 @@ export function TransactionList({
                                     ? "Hanya transaksi terakhir yang boleh dihapus"
                                     : "Hapus transaksi"
                               }
+                              className="min-h-11 min-w-11 text-muted-foreground hover:text-rose"
                             >
                               <Trash2 />
-                              <span className="hidden sm:inline">Hapus</span>
                             </Button>
                           </form>
                         </div>
@@ -326,26 +426,28 @@ export function TransactionList({
             isLast &&
             (!transfer || transfer.deletable);
           const amount = amountLabel(row);
+          const category = transfer
+            ? "Transfer"
+            : row.amountIn > 0
+              ? "Pemasukan"
+              : "Pengeluaran";
           return (
             <li
               key={row.id || `row-${row.rowNumber}`}
-              className={cn(
-                "rounded-md border border-l-4 p-3",
-                row.amountIn > 0 ? "border-l-emerald-600" : "border-l-rose-600",
-              )}
+              className="rounded-xl border border-line/80 bg-card p-3"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="text-xs text-muted-foreground tabular-nums">
-                    {row.date ? formatDateID(row.date) : "—"}
-                  </p>
-                  <p className="line-clamp-2 text-sm font-medium">
+                  <p className="line-clamp-2 text-[12.5px] font-semibold text-ink">
                     {row.description || "—"}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
+                    {row.date ? formatDateID(row.date) : "—"} · {category}
                   </p>
                 </div>
                 <p
                   className={cn(
-                    "shrink-0 text-sm font-semibold tabular-nums",
+                    "shrink-0 text-[12.5px] font-bold tabular-nums",
                     amount.className,
                   )}
                 >
@@ -355,8 +457,8 @@ export function TransactionList({
               <div className="mt-2 flex items-center justify-between gap-2">
                 <p
                   className={cn(
-                    "text-xs tabular-nums text-muted-foreground",
-                    row.balance < 0 && "text-destructive",
+                    "text-[11px] text-muted-foreground tabular-nums",
+                    row.balance < 0 && "text-rose",
                   )}
                 >
                   Saldo {formatRupiah(row.balance)}
@@ -370,12 +472,12 @@ export function TransactionList({
                     <Badge variant="destructive">Transfer belum lengkap</Badge>
                   ) : null}
                   {readOnly ? (
-                    <Badge variant="secondary">Hanya baca</Badge>
+                    <Badge variant="secondary">Baris lama</Badge>
                   ) : null}
                 </div>
               </div>
               {transfer && !transfer.complete ? (
-                <p className="mt-1 text-xs text-destructive">
+                <p className="mt-1 text-[11px] text-rose">
                   Pasangannya tidak ada. Hapus baris ini untuk membersihkannya.
                 </p>
               ) : null}
@@ -385,7 +487,7 @@ export function TransactionList({
                     type="button"
                     variant="outline"
                     className="min-h-11 flex-1"
-                    onClick={() => setEditingId(row.id)}
+                    onClick={() => openEditor(row)}
                     disabled={Boolean(transfer)}
                   >
                     <Pencil /> Edit
@@ -399,7 +501,11 @@ export function TransactionList({
                           ? `Hapus transfer ini beserta pasangannya di ${transfer.otherBookName}?`
                           : "Transfer ini belum lengkap. Hapus baris ini untuk membersihkannya?"
                         : "Hapus transaksi terakhir ini?";
-                      if (!window.confirm(message)) event.preventDefault();
+                      if (!window.confirm(message)) {
+                        event.preventDefault();
+                        return;
+                      }
+                      clearSuccess();
                     }}
                   >
                     <input type="hidden" name="id" value={row.id} />

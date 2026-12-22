@@ -76,3 +76,46 @@ export function compareISODate(a: string, b: string): number {
 export function describeISODate(value: string): string {
   return isValidISODate(value) ? formatDateID(value) : value || "—";
 }
+
+const WEEKDAY_NAMES_ID = [
+  "Minggu",
+  "Senin",
+  "Selasa",
+  "Rabu",
+  "Kamis",
+  "Jumat",
+  "Sabtu",
+] as const;
+
+const MONTH_NAMES_LONG_ID = [
+  "Januari",
+  "Februari",
+  "Maret",
+  "April",
+  "Mei",
+  "Juni",
+  "Juli",
+  "Agustus",
+  "September",
+  "Oktober",
+  "November",
+  "Desember",
+] as const;
+
+/** "2026-12-22" -> "Selasa, 22 Desember 2026" (Indonesian long date). */
+export function formatDateLongID(iso: string): string {
+  if (!isValidISODate(iso)) return iso;
+  const [, y, m, d] = ISO_DATE.exec(iso)!;
+  const date = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d)));
+  const weekday = WEEKDAY_NAMES_ID[date.getUTCDay()] ?? "";
+  const month = MONTH_NAMES_LONG_ID[Number(m) - 1] ?? m;
+  return `${weekday}, ${Number(d)} ${month} ${y}`;
+}
+
+/** "2026-12-22" -> "22 Desember 2026" (without weekday). */
+export function formatDateMonthLongID(iso: string): string {
+  if (!isValidISODate(iso)) return iso;
+  const [, y, m, d] = ISO_DATE.exec(iso)!;
+  const month = MONTH_NAMES_LONG_ID[Number(m) - 1] ?? m;
+  return `${Number(d)} ${month} ${y}`;
+}

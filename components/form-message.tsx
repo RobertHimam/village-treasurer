@@ -66,5 +66,5 @@ export function FormMessage({ state }: { state: ActionState }) {
 
 export function FieldError({ message }: { message?: string }) {
   if (!message) return null;
-  return <p className="text-sm text-destructive">{message}</p>;
+  return <p className="text-sm text-rose">{message}</p>;
 }

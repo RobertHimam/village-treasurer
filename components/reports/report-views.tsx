@@ -110,6 +110,9 @@ export function CashBookReportView({ report }: { report: CashBookReport }) {
   }
 
   const openingDate = formatDateID(report.period.from);
+  const inCount = report.transactions.filter((row) => row.amountIn !== 0).length;
+  const outCount = report.transactions.filter((row) => row.amountOut !== 0).length;
+  const rowCount = report.transactions.length + 1;
   return (
     <div className="space-y-4">
       <LedgerIntegrityAlerts
@@ -127,10 +130,17 @@ export function CashBookReportView({ report }: { report: CashBookReport }) {
         <Kpi
           label="Total Masuk"
           value={formatRupiah(report.totalIn)}
+          hint={`${inCount} transaksi masuk`}
           tone="positive"
         />
-        <Kpi label="Total Keluar" value={formatRupiah(report.totalOut)} />
         <Kpi
+          label="Total Keluar"
+          value={formatRupiah(report.totalOut)}
+          hint={`${outCount} transaksi pengeluaran`}
+          tone="danger"
+        />
+        <Kpi
+          tone="dark"
           label="Saldo Akhir"
           value={formatRupiah(report.closingBalance)}
           hint={`per ${formatDateID(report.period.to)}`}
@@ -154,6 +164,9 @@ export function CashBookReportView({ report }: { report: CashBookReport }) {
               {book.name}
             </h3>
             {book.active ? null : <Badge variant="secondary">nonaktif</Badge>}
+            <span className="ml-auto text-[11px] text-muted-foreground tabular-nums">
+              {rowCount} baris
+            </span>
           </div>
           <CardDescription>
             Baris Saldo Awal memakai saldo sebelum {openingDate}.{" "}
@@ -185,17 +198,23 @@ export function CashBookReportView({ report }: { report: CashBookReport }) {
                 className="flex items-start justify-between gap-3 px-3 py-2.5"
               >
                 <div className="min-w-0">
-                  <p className="text-sm font-medium break-words">
+                  <p className="text-[11px] text-muted-foreground tabular-nums">
+                    {row.date ? formatDateID(row.date) : "—"}
+                  </p>
+                  <p className="text-[12.5px] font-medium break-words text-ink">
                     {row.description || "—"}
                   </p>
-                  <p className="text-xs text-muted-foreground tabular-nums">
-                    {row.date ? formatDateID(row.date) : "—"}
-                    {row.amountIn !== 0
-                      ? ` · Masuk ${formatRupiah(row.amountIn)}`
-                      : ""}
-                    {row.amountOut !== 0
-                      ? ` · Keluar ${formatRupiah(row.amountOut)}`
-                      : ""}
+                  <p className="mt-0.5 flex flex-wrap gap-x-2 text-[11px] font-medium tabular-nums">
+                    {row.amountIn !== 0 ? (
+                      <span className="text-emerald">
+                        +{formatRupiah(row.amountIn)}
+                      </span>
+                    ) : null}
+                    {row.amountOut !== 0 ? (
+                      <span className="text-rose">
+                        -{formatRupiah(row.amountOut)}
+                      </span>
+                    ) : null}
                   </p>
                 </div>
                 <div className="shrink-0 text-right">
@@ -223,7 +242,7 @@ export function CashBookReportView({ report }: { report: CashBookReport }) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                <TableRow className="bg-muted/40 font-medium">
+                <TableRow className="bg-muted/50 font-medium">
                   <TableCell className="tabular-nums">{openingDate}</TableCell>
                   <th scope="row" className="p-2 align-middle whitespace-nowrap">
                     Saldo Awal
@@ -530,7 +549,7 @@ export function ArrearsReportView({ report }: { report: ArrearsReport }) {
                     </div>
                     <div className="shrink-0 text-right">
                       <p className="text-xs text-muted-foreground">Total</p>
-                      <p className="text-sm font-semibold text-destructive tabular-nums">
+                      <p className="text-sm font-semibold text-rose tabular-nums">
                         {formatRupiah(entry.total)}
                       </p>
                     </div>
@@ -683,7 +702,7 @@ export function ConsolidationReportView({
                     </p>
                   </li>
                 ))}
-                <li className="flex items-start justify-between gap-3 bg-muted/50 px-3 py-2.5">
+                <li className="flex items-start justify-between gap-3 bg-muted/50 px-4 py-3">
                   <p className="text-sm font-semibold">
                     Total Saldo Konsolidasi
                   </p>

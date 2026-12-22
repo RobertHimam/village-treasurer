@@ -2,6 +2,8 @@
 
 **Status:** diterima 19 Desember 2026. Melanjutkan ADR 0018, ADR 0042, ADR 0043.
 
+> **Catatan implementasi 22 Desember 2026:** target langkah tidak berubah. Bila target menjadi tersembunyi karena jendela diubah ukurannya di tengah tur, kartu digeser agar tetap di dalam viewport tanpa memulai ulang tur; perubahan breakpoint di tengah tur tidak mengganti varian langkah (teks kartu bisa basi sampai tur dimulai ulang). Lihat `docs/onboarding-nextstep.md` dan backlog P3.
+
 ## Konteks
 
 App shell (ADR 0018) hanya merender sidebar pada lebar 1024px ke atas. Di bawah 1024px navigasi berada di drawer Radix Dialog yang isinya baru terpasang saat dibuka, sehingga NextStepJS tidak dapat menyorot item menu di dalam drawer yang tertutup.

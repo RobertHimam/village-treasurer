@@ -25,7 +25,7 @@ export interface NavGroup {
   items: NavItem[];
 }
 
-/** Sidebar sections (ADR 0018): the order follows the treasurer's daily work. */
+/** Sidebar sections: the order follows the treasurer's daily work. */
 export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Ringkasan",

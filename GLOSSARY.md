@@ -55,6 +55,23 @@ _Avoid_: filter tanggal, periode cetak.
 Aksi pada setiap laporan di Menu Laporan yang meminta server membuat file `.pdf` siap simpan atau kirim, lengkap dengan kop surat, periode, nomor halaman, dan baris tanda tangan (ADR 0028).
 _Avoid_: cetak browser, print.
 
+**Rekap Iuran** (Iuran page recap card):
+Kartu **Rekap {Bulan Tahun}** di halaman Iuran untuk bulan berjalan WIB: target (tarif periode × KK aktif), terkumpul dari kuitansi bulan itu, jumlah KK aktif yang sudah bayar, persen, selisih, dan pecahan per buku (ADR 0049). Bukan **Rekap Iuran Bulanan** di Menu Laporan (ADR 0038).
+_Avoid_: rekap laporan untuk kartu ini.
+
+**Tunggakan teratas** (top arrears):
+Daftar lima KK dengan total tunggakan terbesar di halaman Ringkasan, dihitung dari `getArrears`; daftar lengkapnya tetap di halaman Tunggakan (ADR 0049).
+
+**Chip status** (status chip):
+Label di topbar desktop yang dibaca dari server: "Tersinkron dengan spreadsheet" (produksi, titik emerald) atau "Mode demo" (amber). Menunjukkan mode aplikasi, bukan pemeriksaan sinkronisasi langsung (ADR 0048).
+
+**Baris lama** (legacy row):
+Baris transaksi lama di ledger yang tidak punya `ID Baris`; hanya-baca di aplikasi dan ditandai "Baris lama" di daftar transaksi (ADR 0050).
+_Avoid_: baris lama untuk baris baru yang dibuat aplikasi.
+
+**Transfer belum lengkap** (incomplete transfer):
+Penanda di halaman Transfer untuk grup baris transfer yang status AUDIT-nya tidak lengkap. Pengelompokan memakai `groupId` dari AUDIT, bukan menebak dari tanggal atau nominal (ADR 0050).
+
 **Onboarding** (panduan penggunaan):
 Tur singkat langkah demi langkah dengan NextStepJS di dalam aplikasi internal yang memperkenalkan navigasi dan lima halaman inti (Ringkasan, Transaksi, Iuran, Tunggakan, Laporan), disesuaikan per peran, muncul otomatis sekali per akun di tiap browser, dan dapat diputar ulang lewat tombol Panduan (ADR 0039–0047).
 _Avoid_: tutorial, walkthrough, welcome tour.

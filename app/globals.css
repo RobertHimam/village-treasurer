@@ -1,54 +1,45 @@
 @import "tailwindcss";
 
-@custom-variant dark (&:is(.dark *));
-
 /*
- * Visual design system (ADR 0016): Minimalism & Swiss Style, light mode.
- * Trust navy + restrained blue/gold. No gradients, no glass, no decoration.
+ * Ledger clarity, built for one hand — visual system for the redesign.
+ * Light mode only: canvas #F6F8FB, white surfaces, ink #0F172A, blue #2563EB,
+ * navy panel #0B1B33, emerald/rose/amber semantic tones. No glass or gradient.
  */
 :root {
-  --radius: 0.25rem;
-  --background: #f8fafc;
-  --foreground: #020617;
+  --radius: 0.625rem;
+  --background: #f6f8fb;
+  --foreground: #0f172a;
   --card: #ffffff;
-  --card-foreground: #020617;
+  --card-foreground: #0f172a;
   --popover: #ffffff;
-  --popover-foreground: #020617;
+  --popover-foreground: #0f172a;
   --primary: #0f172a;
   --primary-foreground: #ffffff;
-  --secondary: #1e3a8a;
+  --secondary: #0b1b33;
   --secondary-foreground: #ffffff;
-  --muted: #e8ecf1;
-  --muted-foreground: #475569;
-  --accent: #a16207;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --accent: #d97706;
   --accent-foreground: #ffffff;
-  --destructive: #dc2626;
+  --destructive: #e11d48;
   --destructive-foreground: #ffffff;
   --border: #e2e8f0;
   --input: #e2e8f0;
-  --ring: #0f172a;
-}
+  --ring: #2563eb;
 
-.dark {
-  --background: #0f172a;
-  --foreground: #f8fafc;
-  --card: #172033;
-  --card-foreground: #f8fafc;
-  --popover: #172033;
-  --popover-foreground: #f8fafc;
-  --primary: #f8fafc;
-  --primary-foreground: #0f172a;
-  --secondary: #1e3a8a;
-  --secondary-foreground: #ffffff;
-  --muted: #24324a;
-  --muted-foreground: #cbd5e1;
-  --accent: #a16207;
-  --accent-foreground: #ffffff;
-  --destructive: #dc2626;
-  --destructive-foreground: #ffffff;
-  --border: #334155;
-  --input: #334155;
-  --ring: #f8fafc;
+  --navy: #0b1b33;
+  --ink: #0f172a;
+  --ink-soft: #334155;
+  --line: #e2e8f0;
+  --line-soft: #eef2f6;
+  --blue: #2563eb;
+  --blue-soft: #eff6ff;
+  --emerald: #059669;
+  --emerald-soft: #ecfdf5;
+  --rose: #e11d48;
+  --rose-soft: #fff1f2;
+  --amber: #d97706;
+  --amber-soft: #fffbeb;
 }
 
 @theme inline {
@@ -71,10 +62,31 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --radius-sm: calc(var(--radius) - 2px);
-  --radius-md: var(--radius);
-  --radius-lg: calc(var(--radius) + 2px);
-  --radius-xl: calc(var(--radius) + 4px);
+
+  --color-navy: var(--navy);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-line: var(--line);
+  --color-line-soft: var(--line-soft);
+  --color-blue: var(--blue);
+  --color-blue-soft: var(--blue-soft);
+  --color-emerald: var(--emerald);
+  --color-emerald-soft: var(--emerald-soft);
+  --color-rose: var(--rose);
+  --color-rose-soft: var(--rose-soft);
+  --color-amber: var(--amber);
+  --color-amber-soft: var(--amber-soft);
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04),
+    0 8px 24px -14px rgba(15, 23, 42, 0.12);
+
+  --radius-sm: 0.375rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1rem;
 }
 
 @layer base {
@@ -88,58 +100,184 @@
 
   body {
     @apply bg-background text-foreground antialiased;
-    font-family:
-      "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
-      Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-family: var(--font-inter), ui-sans-serif, system-ui, -apple-system,
+      "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   }
 
-  /* Visible focus for every keyboard user (ADR 0016, UX guideline). */
+  /* Visible soft blue ring for keyboard users. */
   :focus-visible {
-    outline: 2px solid var(--ring);
+    outline: 3px solid rgba(37, 99, 235, 0.25);
     outline-offset: 2px;
   }
 
   ::selection {
-    background: var(--secondary);
+    background: var(--blue);
     color: #ffffff;
+  }
+
+  button:not(:disabled),
+  [data-slot="button"]:not([aria-disabled="true"]) {
+    transition-property: color, background-color, border-color, box-shadow,
+      transform;
+    transition-duration: 150ms;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    button:not(:disabled):active,
+    a[data-slot="button"]:active {
+      transform: scale(0.985);
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
     *::after {
-      animation-duration: 0.01ms !important;
+      animation-duration: 0ms !important;
       animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
+      transition-duration: 0ms !important;
       scroll-behavior: auto !important;
     }
   }
 }
 
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sheet-in-right {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes sheet-in-left {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes sheet-in-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
 @layer components {
-  /* A small, consistent page header used by all utility pages. */
+  .page-enter {
+    animation: page-enter 220ms ease-out both;
+  }
+
+  [data-slot="sheet-overlay"] {
+    animation: overlay-in 220ms ease-out both;
+  }
+
+  [data-slot="sheet-content"] {
+    animation: sheet-in-up 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  @media (min-width: 640px) {
+    [data-slot="sheet-content"][data-side="right"] {
+      animation: sheet-in-right 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    [data-slot="sheet-content"][data-side="left"] {
+      animation: sheet-in-left 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+  }
+
+  .drawer-enter {
+    animation: sheet-in-left 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .select-control {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+    background-size: 1rem;
+    padding-right: 2.25rem;
+  }
+
   .page-heading {
-    @apply flex flex-wrap items-end justify-between gap-3 border-b border-border pb-4;
+    @apply flex flex-wrap items-end justify-between gap-3;
   }
 
   .page-heading h1 {
-    @apply text-xl font-semibold tracking-tight text-foreground sm:text-2xl;
+    @apply text-[1.625rem] leading-tight font-bold tracking-tight text-foreground;
   }
 
   .page-heading p {
-    @apply mt-1 text-sm text-muted-foreground;
+    @apply mt-1 text-[13px] text-muted-foreground;
   }
 
-  /* Compact summary tile for balances and counts. */
   .stat-tile {
-    @apply rounded-md border bg-card px-3 py-2.5;
+    @apply rounded-xl border border-line bg-card px-3 py-2.5;
   }
 
   .stat-label {
-    @apply text-xs font-medium uppercase tracking-wide text-muted-foreground;
+    @apply text-[11px] font-semibold tracking-wide text-muted-foreground uppercase;
   }
 
   .stat-value {
-    @apply mt-0.5 text-base font-semibold tabular-nums text-foreground sm:text-lg;
+    @apply mt-0.5 text-base font-bold tabular-nums text-foreground;
+  }
+
+  .full-bleed-scroll {
+    scrollbar-width: thin;
+  }
+
+  .tabular-nums,
+  .font-tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media print {
+  .print-hide,
+  [data-print-hide="true"],
+  aside[data-shell-sidebar],
+  header[data-topbar],
+  .mobile-appbar,
+  .bottom-tabbar {
+    display: none !important;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+  }
+
+  main {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+
+  .receipt-card {
+    border: 0 !important;
+    box-shadow: none !important;
   }
 }

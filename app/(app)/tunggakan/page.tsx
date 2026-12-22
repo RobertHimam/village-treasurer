@@ -1,13 +1,19 @@
 import Link from "next/link";
-import { AlertTriangle, CalendarX2 } from "lucide-react";
+import {
+  AlertTriangle,
+  CalendarDays,
+  CalendarX2,
+  Info,
+  Layers,
+  Wallet,
+} from "lucide-react";
 import { CopyDetailButton } from "@/components/copy-detail-button";
-import { EmptyState } from "@/components/shell/empty-state";
+import { ArrearsList } from "@/components/dues/arrears-list";
 import { Kpi, KpiRow } from "@/components/shell/kpi";
 import { PageHeader } from "@/components/shell/page-header";
 import { Segmented } from "@/components/shell/segmented";
 import { SetupNotice } from "@/components/setup-notice";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -60,7 +66,7 @@ export default async function TunggakanPage({
         <PageHeader
           id="tour-tunggakan-header"
           title="Tunggakan"
-          description="Iuran wajib yang belum dibayar per KK dan per bulan."
+          description="Daftar penagihan dan matriks pembayaran per KK. Hanya periode yang sudah lewat yang dihitung."
         />
         <SetupNotice />
       </div>
@@ -83,8 +89,14 @@ export default async function TunggakanPage({
     (sum, entry) => sum + entry.unpaid.length,
     0,
   );
+  const activeCount = matrix.length;
+  const oldest = entries[0]?.oldest ?? null;
+  const oldestShort = oldest
+    ? `${MONTH_NAMES_ID[oldest.month - 1]?.slice(0, 3) ?? oldest.month} ${oldest.year}`
+    : "—";
   const years = [currentYear, currentYear - 1, currentYear - 2];
   const view = showMatrix ? "matriks" : "daftar";
+  const currentMonthName = MONTH_NAMES_ID[Number(today.slice(5, 7)) - 1];
 
   return (
     <div className="space-y-4">
@@ -92,6 +104,7 @@ export default async function TunggakanPage({
         id="tour-tunggakan-header"
         title="Tunggakan"
         description="Daftar penagihan dan matriks pembayaran per KK. Hanya periode yang sudah lewat yang dihitung."
+        mobileDescription={`Tahun ${year} · hanya periode yang sudah lewat`}
       />
 
       {loadError ? (
@@ -119,11 +132,11 @@ export default async function TunggakanPage({
           options={[
             {
               href: `/tunggakan?tahun=${year}`,
-              label: "Daftar tunggakan",
+              label: "Daftar",
             },
             {
               href: `/tunggakan?tampilan=matriks&tahun=${year}`,
-              label: "Matriks bayar",
+              label: "Matriks",
             },
           ]}
         />
@@ -147,7 +160,10 @@ export default async function TunggakanPage({
               .map((period) => periodLabel(period.year, period.month))
               .join(", ")}{" "}
             belum punya tarif sehingga belum bisa dihitung.{" "}
-            <Link href="/tarif" className="inline-flex min-h-11 items-center font-medium underline">
+            <Link
+              href="/tarif"
+              className="inline-flex min-h-11 items-center font-semibold text-blue underline"
+            >
               Tambahkan tarif
             </Link>
             .
@@ -156,131 +172,76 @@ export default async function TunggakanPage({
       ) : null}
 
       {!loadError ? (
-        <KpiRow>
-          <Kpi label="KK menunggak" value={String(entries.length)} />
-          <Kpi
-            label={`Total tunggakan ${year}`}
-            value={formatRupiah(totalArrears)}
-            tone={totalArrears > 0 ? "danger" : "default"}
-          />
-          <Kpi label="Periode belum bayar" value={String(unpaidCount)} />
-          <Kpi
-            label="Batas pencatatan"
-            value={
-              arrears?.recordingStartsOn
-                ? formatDateID(arrears.recordingStartsOn)
-                : "—"
-            }
-            hint="sebelum ini tidak tercatat per KK"
-          />
-        </KpiRow>
-      ) : null}
+        <>
+          <p className="hidden text-[11px] leading-relaxed text-muted-foreground sm:block">
+            Hanya periode yang sudah lewat; periode berjalan (
+            {currentMonthName} {currentYear}) baru dihitung setelah bulannya
+            selesai. Nilai memakai tarif periode tersebut.
+          </p>
+          <Alert className="sm:hidden">
+            <Info />
+            <AlertDescription>
+              Periode berjalan baru dihitung setelah bulannya selesai. Nilai
+              memakai tarif periode tersebut.
+            </AlertDescription>
+          </Alert>
 
-      {!loadError ? (
-        <p className="flex items-start gap-2 text-xs text-muted-foreground">
-          Hanya periode yang sudah lewat; periode berjalan (
-          {MONTH_NAMES_ID[Number(today.slice(5, 7)) - 1]} {currentYear}) baru
-          dihitung setelah bulannya selesai. Nilai memakai tarif periode
-          tersebut.
-        </p>
+          <div className="hidden sm:block">
+            <KpiRow>
+              <Kpi
+                tone="dark"
+                label="Total tunggakan"
+                value={formatRupiah(totalArrears)}
+                hint={`${entries.length} KK menunggak`}
+                icon={<Wallet aria-hidden="true" />}
+              />
+              <Kpi
+                label="KK menunggak"
+                value={String(entries.length)}
+                hint={`dari ${activeCount} KK aktif`}
+                tone={entries.length > 0 ? "danger" : "default"}
+                icon={<CalendarX2 aria-hidden="true" />}
+              />
+              <Kpi
+                label="Periode belum bayar"
+                value={String(unpaidCount)}
+                hint="dihitung per bulan"
+                icon={<Layers aria-hidden="true" />}
+              />
+              <Kpi
+                label="Batas pencatatan"
+                value={
+                  arrears?.recordingStartsOn
+                    ? formatDateID(arrears.recordingStartsOn)
+                    : "—"
+                }
+                hint="sebelum ini tidak tercatat per KK"
+                icon={<CalendarDays aria-hidden="true" />}
+              />
+            </KpiRow>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 sm:hidden">
+            <Kpi
+              label="Total tunggakan"
+              value={formatRupiah(totalArrears)}
+              hint={`${entries.length} KK menunggak`}
+              tone="danger"
+              icon={<Wallet aria-hidden="true" />}
+            />
+            <Kpi
+              label="Periode belum bayar"
+              value={String(unpaidCount)}
+              hint={`tertua ${oldestShort}`}
+              tone="amber"
+              icon={<CalendarX2 aria-hidden="true" />}
+            />
+          </div>
+        </>
       ) : null}
 
       {arrears && !showMatrix ? (
-        <Card>
-          <CardHeader className="gap-1">
-            <CardTitle>Daftar tunggakan {year}</CardTitle>
-            <CardDescription>
-              Diurutkan dari periode tertunggak paling lama.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="px-0">
-            {entries.length > 0 ? (
-              <>
-                {/* Phone: stacked rows, no horizontal scroll. */}
-                <ul className="divide-y divide-border sm:hidden">
-                  {entries.map((entry) => (
-                    <li
-                      key={entry.household.id}
-                      className="flex items-start justify-between gap-3 px-3 py-2.5"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium">
-                          {entry.household.houseNo} —{" "}
-                          {entry.household.headName}
-                        </p>
-                        <p className="text-xs text-muted-foreground tabular-nums">
-                          {entry.unpaid.length} periode
-                          {entry.oldest
-                            ? ` · tertua ${periodLabel(
-                                entry.oldest.year,
-                                entry.oldest.month,
-                              )}`
-                            : ""}
-                        </p>
-                      </div>
-                      <p className="shrink-0 text-sm font-semibold text-destructive tabular-nums">
-                        {formatRupiah(entry.total)}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-
-                <div className="hidden overflow-x-auto sm:block">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>No Rumah</TableHead>
-                        <TableHead>KK</TableHead>
-                        <TableHead className="text-right">
-                          Periode belum bayar
-                        </TableHead>
-                        <TableHead>Periode tertua</TableHead>
-                        <TableHead className="text-right">Total</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {entries.map((entry) => (
-                        <TableRow key={entry.household.id}>
-                          <TableCell className="tabular-nums">
-                            {entry.household.houseNo}
-                          </TableCell>
-                          <TableCell className="font-medium">
-                            {entry.household.headName}
-                          </TableCell>
-                          <TableCell className="text-right tabular-nums">
-                            {entry.unpaid.length}
-                          </TableCell>
-                          <TableCell className="whitespace-nowrap tabular-nums">
-                            {entry.oldest
-                              ? periodLabel(
-                                  entry.oldest.year,
-                                  entry.oldest.month,
-                                )
-                              : "—"}
-                          </TableCell>
-                          <TableCell className="text-right font-medium whitespace-nowrap tabular-nums">
-                            {formatRupiah(entry.total)}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              </>
-            ) : (
-              <EmptyState
-                icon={CalendarX2}
-                title="Tidak ada tunggakan"
-                description="Semua KK aktif sudah lunas untuk periode yang lewat."
-                action={
-                  <Button asChild variant="outline" className="min-h-11">
-                    <Link href="/iuran">Buka Iuran</Link>
-                  </Button>
-                }
-              />
-            )}
-          </CardContent>
-        </Card>
+        <ArrearsList entries={entries} year={year} />
       ) : null}
 
       {arrears && showMatrix ? (
@@ -302,7 +263,7 @@ export default async function TunggakanPage({
                     {MONTH_NAMES_ID.map((month) => (
                       <TableHead
                         key={month}
-                        className="w-12 bg-card text-center text-xs"
+                        className="w-12 bg-card text-center text-[10px]"
                       >
                         {month.slice(0, 3)}
                       </TableHead>
@@ -312,10 +273,8 @@ export default async function TunggakanPage({
                 <TableBody>
                   {matrix.map((row) => (
                     <TableRow key={row.household.id}>
-                      <TableCell className="sticky left-0 z-10 bg-card">
-                        <span className="font-medium">
-                          {row.household.houseNo} {row.household.headName}
-                        </span>
+                      <TableCell className="sticky left-0 z-10 bg-card font-medium text-ink">
+                        {row.household.houseNo} {row.household.headName}
                       </TableCell>
                       {row.cells.map((cell) => (
                         <TableCell
@@ -331,19 +290,20 @@ export default async function TunggakanPage({
               </Table>
             </div>
 
-            <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+            <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
               <li>
-                <span className="text-primary">✓</span> lunas
+                <span className="font-semibold text-emerald">✓</span> lunas
               </li>
               <li>
-                <span className="text-destructive">!</span> menunggak
+                <span className="font-semibold text-rose">!</span> menunggak
               </li>
               <li>
-                <span>?</span> belum ada tarif
+                <span className="font-semibold text-amber">?</span> belum ada
+                tarif
               </li>
               <li>
-                <span className="text-muted-foreground/70">·</span> tidak
-                tercatat per KK
+                <span className="text-muted-foreground">·</span> tidak tercatat
+                per KK
               </li>
               <li>
                 <span>–</span> belum jatuh tempo
@@ -359,35 +319,37 @@ export default async function TunggakanPage({
 function MatrixValue({ cell }: { cell: MatrixCell }) {
   if (cell.state === "paid") {
     return (
-      <span className="text-primary">
+      <span className="inline-flex size-6 items-center justify-center rounded-md bg-emerald-soft text-[11px] font-semibold text-emerald">
         ✓<span className="sr-only">lunas</span>
       </span>
     );
   }
   if (cell.state === "unpaid") {
     return (
-      <span className="font-semibold text-destructive">
+      <span className="inline-flex size-6 items-center justify-center rounded-md bg-rose-soft text-[11px] font-bold text-rose">
         !<span className="sr-only">menunggak</span>
       </span>
     );
   }
   if (cell.state === "unvalued") {
     return (
-      <span className="text-muted-foreground">
+      <span className="inline-flex size-6 items-center justify-center rounded-md bg-amber-soft text-[11px] font-semibold text-amber">
         ?<span className="sr-only">belum ada tarif</span>
       </span>
     );
   }
   if (cell.state === "not_recorded") {
     return (
-      <span className="text-muted-foreground/70" title="tidak tercatat per KK">
-        ·
-        <span className="sr-only">tidak tercatat per KK</span>
+      <span
+        className="inline-flex size-6 items-center justify-center rounded-md bg-muted text-[11px] text-muted-foreground"
+        title="tidak tercatat per KK"
+      >
+        ·<span className="sr-only">tidak tercatat per KK</span>
       </span>
     );
   }
   return (
-    <span className="text-muted-foreground">
+    <span className="inline-flex size-6 items-center justify-center rounded-md bg-muted/60 text-[11px] text-muted-foreground">
       –<span className="sr-only">belum jatuh tempo</span>
     </span>
   );

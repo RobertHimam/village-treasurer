@@ -43,6 +43,7 @@ export function OnboardingHelpButton({
       ref={buttonRef}
       type="button"
       variant="outline"
+      data-onboarding-help
       className="min-h-11 w-full"
       onClick={handleClick}
     >

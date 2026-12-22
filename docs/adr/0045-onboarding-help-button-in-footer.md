@@ -2,6 +2,8 @@
 
 **Status:** diterima 19 Desember 2026. Melanjutkan ADR 0018, ADR 0040, ADR 0044.
 
+> **Catatan implementasi 22 Desember 2026:** saat tur ditutup, fokus kembali ke tombol pemicu yang masih terlihat; bila pemicu tidak diingat (misalnya tur mulai otomatis) atau tersembunyi setelah resize, fokus jatuh ke tombol **Panduan** yang terlihat di desktop atau tombol menu `#tour-menu-button` di HP.
+
 ## Konteks
 
 Tombol untuk memutar ulang onboarding perlu mudah ditemukan dari halaman mana pun tanpa menambah item menu baru atau mengubah header halaman yang dipakai untuk aksi utama.

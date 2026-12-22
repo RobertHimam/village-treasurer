@@ -8,6 +8,12 @@ import {
   updateHouseholdAction,
 } from "@/app/actions/kk";
 import { FieldError, FormMessage } from "@/components/form-message";
+import {
+  useClearWriteSuccess,
+  useLatestMutationFeedback,
+  useWriteClearSuccess,
+  useWriteResetSignal,
+} from "@/components/shell/write-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -48,19 +54,18 @@ function useHouseholdRowState(): RowState {
     IDLE_STATE,
   );
   const [dismissed, setDismissed] = useState<ActionState | null>(null);
+  useClearWriteSuccess(updateState);
+  useClearWriteSuccess(deleteState);
+  const latestFeedback = useLatestMutationFeedback(updateState, deleteState);
 
   useEffect(() => {
     if (updateState.status === "success") setEditing(false);
   }, [updateState]);
 
-  const visibleUpdate =
-    updateState.status !== "idle" && dismissed !== updateState
-      ? updateState
-      : null;
-  const visibleDelete =
-    deleteState.status !== "idle" && dismissed !== deleteState
-      ? deleteState
-      : null;
+  const visibleFeedback =
+    latestFeedback && dismissed !== latestFeedback ? latestFeedback : null;
+  const visibleUpdate = visibleFeedback === updateState ? updateState : null;
+  const visibleDelete = visibleFeedback === deleteState ? deleteState : null;
 
   return {
     editing,
@@ -86,8 +91,13 @@ function HouseholdEditForm({
   today: string;
   state: RowState;
 }) {
+  const clearSuccess = useWriteClearSuccess();
   return (
-    <form action={state.updateAction} className="space-y-3 py-2">
+    <form
+      action={state.updateAction}
+      onSubmit={() => clearSuccess()}
+      className="space-y-3 py-2"
+    >
       <input type="hidden" name="id" value={household.id} />
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="space-y-1">
@@ -124,19 +134,20 @@ function HouseholdEditForm({
           <FieldError message={state.updateState.fieldErrors?.joinedOn} />
         </div>
       </div>
-      <label className="flex min-h-11 items-center gap-2 text-sm">
+      <label className="flex min-h-11 items-center gap-2 text-[13px]">
         <input type="checkbox" name="active" defaultChecked={household.active} />
         Aktif
       </label>
       <FormMessage state={state.updateState} />
       <div className="flex gap-2">
-        <Button type="submit" disabled={state.updating}>
+        <Button type="submit" disabled={state.updating} className="min-h-11">
           {state.updating ? "Menyimpan…" : "Simpan"}
         </Button>
         <Button
           type="button"
           variant="outline"
           onClick={() => state.setEditing(false)}
+          className="min-h-11"
         >
           Batal
         </Button>
@@ -154,6 +165,7 @@ function HouseholdActions({
   canWrite: boolean;
   state: RowState;
 }) {
+  const clearSuccess = useWriteClearSuccess();
   if (!canWrite) {
     return <span className="text-xs text-muted-foreground">—</span>;
   }
@@ -167,7 +179,6 @@ function HouseholdActions({
         className="min-h-11 min-w-11"
       >
         <Pencil />
-        <span className="hidden sm:inline">Edit</span>
       </Button>
       <form
         action={state.deleteAction}
@@ -178,7 +189,9 @@ function HouseholdActions({
             )
           ) {
             event.preventDefault();
+            return;
           }
+          clearSuccess();
         }}
       >
         <input type="hidden" name="id" value={household.id} />
@@ -187,10 +200,9 @@ function HouseholdActions({
           variant="ghost"
           disabled={state.deleting}
           aria-label={`Hapus KK ${household.houseNo}`}
-          className="min-h-11 min-w-11"
+          className="min-h-11 min-w-11 text-muted-foreground hover:text-rose"
         >
           <Trash2 />
-          <span className="hidden sm:inline">Hapus</span>
         </Button>
       </form>
     </div>
@@ -215,21 +227,36 @@ function BusyMessage({ state }: { state: RowState }) {
   );
 }
 
+function StatusBadge({ active }: { active: boolean }) {
+  return (
+    <Badge variant={active ? "success" : "secondary"}>
+      {active ? "Aktif" : "Nonaktif"}
+    </Badge>
+  );
+}
+
 /** Desktop table row. */
-export function HouseholdRow({ household, today, canWrite }: Props) {
+export function HouseholdRow(props: Props) {
+  const resetSignal = useWriteResetSignal();
+  return <HouseholdRowInner key={resetSignal} {...props} />;
+}
+
+function HouseholdRowInner({ household, today, canWrite }: Props) {
   const state = useHouseholdRowState();
 
   return (
     <>
       <TableRow>
-        <TableCell className="font-medium">{household.houseNo}</TableCell>
-        <TableCell>{household.headName}</TableCell>
-        <TableCell>
-          <Badge variant={household.active ? "default" : "secondary"}>
-            {household.active ? "Aktif" : "Nonaktif"}
-          </Badge>
+        <TableCell className="font-semibold text-ink tabular-nums">
+          {household.houseNo}
         </TableCell>
-        <TableCell className="tabular-nums">
+        <TableCell className="font-medium text-ink">
+          {household.headName}
+        </TableCell>
+        <TableCell>
+          <StatusBadge active={household.active} />
+        </TableCell>
+        <TableCell className="text-muted-foreground tabular-nums">
           {household.joinedOn ? formatDateID(household.joinedOn) : "—"}
         </TableCell>
         <TableCell>
@@ -265,27 +292,29 @@ export function HouseholdRow({ household, today, canWrite }: Props) {
 }
 
 /** Phone card, same data and actions without a horizontal scroll. */
-export function HouseholdCard({
-  household,
-  today,
-  canWrite,
-}: Props) {
+export function HouseholdCard(props: Props) {
+  const resetSignal = useWriteResetSignal();
+  return <HouseholdCardInner key={resetSignal} {...props} />;
+}
+
+function HouseholdCardInner({ household, today, canWrite }: Props) {
   const state = useHouseholdRowState();
 
   return (
-    <li className="space-y-3 rounded-md border border-border bg-card p-3">
+    <li className="space-y-3 rounded-xl border border-line/80 bg-card p-3">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-sm font-semibold">
-            {household.houseNo} — {household.headName}
+          <p className="text-[12.5px] font-semibold text-ink tabular-nums">
+            {household.houseNo}
           </p>
-          <p className="text-xs text-muted-foreground tabular-nums">
+          <p className="text-[11.5px] font-medium text-ink-soft">
+            {household.headName}
+          </p>
+          <p className="mt-1 text-[10.5px] text-muted-foreground tabular-nums">
             Mulai {household.joinedOn ? formatDateID(household.joinedOn) : "—"}
           </p>
         </div>
-        <Badge variant={household.active ? "default" : "secondary"}>
-          {household.active ? "Aktif" : "Nonaktif"}
-        </Badge>
+        <StatusBadge active={household.active} />
       </div>
 
       <HouseholdActions
@@ -295,7 +324,7 @@ export function HouseholdCard({
       />
 
       {state.editing ? (
-        <div className="rounded-md border border-border bg-muted/40 p-3">
+        <div className="rounded-xl border border-line bg-muted/40 p-3">
           <HouseholdEditForm
             household={household}
             today={today}

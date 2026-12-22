@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { useReducedMotion } from "motion/react";
 import { NextStep, NextStepProvider, useNextStep } from "nextstepjs";
 import type { Role } from "@/lib/domain/types";
@@ -39,13 +40,21 @@ function useIsDesktop(): boolean | null {
   return isDesktop;
 }
 
-function menuButtonFallback(): TourFocusTarget | null {
+function visibleBox(element: HTMLElement | null): boolean {
+  return Boolean(element && element.getClientRects().length > 0);
+}
+
+function onboardingFallback(): TourFocusTarget | null {
   if (typeof document === "undefined") return null;
-  const button = document.getElementById("tour-menu-button");
-  if (!button) return null;
-  // The mobile menu button is hidden by CSS on desktop.
-  if (button instanceof HTMLElement && button.offsetParent === null) return null;
-  return button;
+  // Desktop: the visible Panduan button in the sidebar footer.
+  const helps = document.querySelectorAll<HTMLElement>("[data-onboarding-help]");
+  for (const help of helps) {
+    if (visibleBox(help)) return help;
+  }
+  // Mobile: the visible menu button in the app bar.
+  const menu = document.getElementById("tour-menu-button");
+  if (menu instanceof HTMLElement && visibleBox(menu)) return menu;
+  return null;
 }
 
 function OnboardingController({
@@ -57,7 +66,9 @@ function OnboardingController({
   role: Role;
   children: React.ReactNode;
 }) {
-  const { startNextStep, isNextStepVisible } = useNextStep();
+  const { startNextStep, isNextStepVisible, currentStep, currentTour } =
+    useNextStep();
+  const pathname = usePathname();
   const isDesktop = useIsDesktop();
   const reduceMotion = useReducedMotion();
   const startedForUserRef = useRef<string | null>(null);
@@ -96,7 +107,8 @@ function OnboardingController({
   }, [isNextStepVisible]);
 
   // Return focus to the Panduan button (or the mobile menu button fallback)
-  // once the tour closes.
+  // once the tour closes. If no trigger was remembered (auto-start, Esc) or
+  // the remembered trigger is hidden after a resize, focus the visible fallback.
   useEffect(() => {
     if (isNextStepVisible) {
       wasVisibleRef.current = true;
@@ -105,8 +117,40 @@ function OnboardingController({
     if (!wasVisibleRef.current) return;
     wasVisibleRef.current = false;
     const trigger = takeTourTrigger();
-    restoreTourFocus(trigger, trigger ? menuButtonFallback() : null);
+    restoreTourFocus(trigger, onboardingFallback());
   }, [isNextStepVisible]);
+
+  // Keep the top spotlight clearance intact: if NextStep's scroll puts a
+  // header or navigation target within 12px of the viewport top, nudge the
+  // page back up so the 8px ring above it is never clipped. Scrolling does
+  // not change document coordinates, so the overlay stays aligned.
+  useEffect(() => {
+    if (!isNextStepVisible) return;
+    const tour = ONBOARDING_TOURS.find((item) => item.tour === currentTour);
+    const selector = tour?.steps[currentStep]?.selector;
+    if (!selector) return;
+    let cancelled = false;
+    const timers: number[] = [];
+    const adjust = () => {
+      if (cancelled || typeof document === "undefined") return;
+      const target = document.querySelector<HTMLElement>(selector);
+      if (!target) return;
+      const rect = target.getBoundingClientRect();
+      const clearance = 12;
+      if (rect.top < clearance && window.scrollY > 0) {
+        const move = Math.min(window.scrollY, clearance - rect.top);
+        if (move > 0) window.scrollBy(0, -move);
+      }
+    };
+    adjust();
+    for (const delay of [80, 220, 500, 900]) {
+      timers.push(window.setTimeout(adjust, delay));
+    }
+    return () => {
+      cancelled = true;
+      for (const timer of timers) window.clearTimeout(timer);
+    };
+  }, [currentStep, currentTour, isNextStepVisible, pathname]);
 
   const markDone = useCallback(
     (tourName: string | null) => {

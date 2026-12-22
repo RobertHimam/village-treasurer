@@ -7,6 +7,7 @@
 export interface TourFocusTarget {
   focus(options?: { preventScroll?: boolean }): void;
   isConnected?: boolean;
+  getClientRects?: () => { length: number };
 }
 
 let lastTourTrigger: TourFocusTarget | null = null;
@@ -33,17 +34,32 @@ function isUsableFocusTarget(
   );
 }
 
+/** A target is visible when it still has rendered boxes (not hidden by CSS). */
+export function isVisibleFocusTarget(
+  target: TourFocusTarget | null | undefined,
+): target is TourFocusTarget {
+  if (!isUsableFocusTarget(target)) return false;
+  if (typeof target.getClientRects === "function") {
+    try {
+      return target.getClientRects().length > 0;
+    } catch {
+      return false;
+    }
+  }
+  return true;
+}
+
 /**
- * Focuses the remembered trigger when it is still in the DOM; otherwise tries
- * the optional fallback (for example the mobile menu button after the drawer
- * closed). Never throws.
+ * Focuses the remembered trigger when it is still in the DOM and visible;
+ * otherwise tries the optional visible fallback (the Panduan button on desktop
+ * or the mobile menu button when no trigger was remembered). Never throws.
  */
 export function restoreTourFocus(
   trigger: TourFocusTarget | null | undefined,
   fallback: TourFocusTarget | null | undefined = null,
 ): boolean {
   for (const target of [trigger, fallback]) {
-    if (!isUsableFocusTarget(target)) continue;
+    if (!isVisibleFocusTarget(target)) continue;
     try {
       target.focus({ preventScroll: true });
       return true;

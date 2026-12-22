@@ -3,6 +3,8 @@
 **Status:** accepted 4 December 2026. Supplements ADR 0016 (visual design).
 Does not change ADR 0009 (delete policy), 0015 (write protocol) or the PRD.
 
+> **Amandemen 22 Desember 2026 (ADR 0048, ADR 0049, ADR 0050):** token visual mengikuti ADR 0048 (Inter, palet baru, kartu `rounded-2xl`, ring fokus biru). Detail shell yang berubah: item aktif biru di atas `blue-soft`; topbar desktop 56px berisi tanggal panjang WIB dan chip status dari server; mobile memakai app bar, drawer, dan bottom tab bar 5 item (Ringkasan, Transaksi, Iuran, Laporan, Menu); grup sidebar kini Ringkasan, Kas, Iuran, Laporan, Data. Isi Ringkasan diperbarui oleh ADR 0049; pola pesan mutasi, sinkronisasi form, dan pengelompokan transfer diatur ADR 0050. Ketentuan lain (list-first, form di sheet, `?aksi=baru`, filter di URL, tanpa scroll horizontal di HP kecuali matriks) tetap berlaku.
+
 ## Problem
 
 Every page stacked a create form above the list in the same scroll. On a phone

@@ -124,9 +124,9 @@ Satu pemilih periode global untuk keempat laporan (ADR 0029):
 
 ## 8. Tampilan dan perilaku layar
 
-- Mengikuti sistem visual ADR 0016 (IBM Plex Sans, navy/biru/emas, light mode, radius 0.25rem, tanpa glass/gradient/emoji) dan pola halaman ADR 0018.
+- Layar mengikuti sistem visual **ADR 0048** (Inter, token warna baru, kartu `rounded-2xl`, ring fokus biru, reduced-motion; ADR 0016 sudah digantikan) dan pola halaman ADR 0018. **PDF laporan tidak berubah** format, isi, maupun rutenya oleh redesign ini.
 - Judul halaman `Laporan`; tab memakai komponen `Segmented`/tautan yang ada; pemilih periode (mode, bulan/tahun, atau tanggal mulai-selesai) dan pemilih buku berada di atas konten tab.
-- Satu tombol utama **Unduh PDF** per tab aktif, tersedia untuk Bendahara dan Ketua RT, ukuran sentuh minimal 44px.
+- Satu tombol utama **Unduh PDF** per tab aktif, tersedia untuk Bendahara dan Ketua RT, ukuran sentuh minimal 44px. Chip **"Angka layar = angka PDF"** tampil di samping judul laporan hanya bila PDF untuk tab/periode itu tersedia (tidak diblokir data rusak).
 - Di bawah `sm` (360px): setiap laporan dirender sebagai kartu bertumpuk, bukan tabel melebar, mengikuti aturan ADR 0018. Di `sm` ke atas: tabel penuh.
 - Aksesibilitas: satu `h1`, heading bagian `h2`, tabel dengan `caption` (bisa `sr-only`), `th scope`, tombol berlabel jelas, fokus terlihat, status memuat dan kesalahan diumumkan.
 - Keadaan kosong, memuat, dan gagal memakai `EmptyState`, skeleton, dan `Alert` yang ada; pesan kesalahan tidak membocorkan detail teknis/rahasia.
@@ -173,3 +173,4 @@ Satu pemilih periode global untuk keempat laporan (ADR 0029):
 
 - PRD §5.4 sudah diperbarui agar memakai batas `mulai_catat_per_kk`, bukan Jan-Jun yang tetap, sesuai ADR 0038. PRD §2, §3.9, dan §10 juga sudah diselaraskan dengan ADR 0026-0038.
 - PRD §3.9 tetap mencantumkan Excel dan PDF; status Excel sebagai lanjutan dicatat di ADR 0027.
+- Redesign UI 22 Desember 2026 (ADR 0048–0050) hanya menyentuh tampilan layar `/laporan` (token, komponen, chip "Angka layar = angka PDF"); angka dan berkas PDF tetap sama.

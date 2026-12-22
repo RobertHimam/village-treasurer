@@ -40,8 +40,8 @@ function periodsLabel(periods: readonly ReceiptPeriod[]): string {
 }
 
 /**
- * Receipt list with a KK search and a year filter (ADR 0018). The list is the
- * page content; filtering happens on the already-loaded rows.
+ * Receipt list with a KK search and a year filter. Filtering happens on the
+ * already-loaded rows.
  */
 export function ReceiptBrowser({ receipts }: { receipts: Receipt[] }) {
   const [query, setQuery] = useState("");
@@ -70,7 +70,9 @@ export function ReceiptBrowser({ receipts }: { receipts: Receipt[] }) {
     <div className="space-y-3">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
         <div className="flex-1 space-y-1">
-          <Label htmlFor="receipt-search">Cari kuitansi atau KK</Label>
+          <Label htmlFor="receipt-search" className="sr-only">
+            Cari nomor kuitansi, nomor rumah, atau nama
+          </Label>
           <div className="relative">
             <Search
               className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
@@ -81,13 +83,15 @@ export function ReceiptBrowser({ receipts }: { receipts: Receipt[] }) {
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Nomor kuitansi, nomor rumah, atau nama"
+              placeholder="Cari nomor kuitansi, nomor rumah, atau nama"
               className="pl-9"
             />
           </div>
         </div>
         <div className="space-y-1 sm:w-40">
-          <Label htmlFor="receipt-year">Tahun</Label>
+          <Label htmlFor="receipt-year" className="sr-only">
+            Tahun
+          </Label>
           <Select
             id="receipt-year"
             value={year}
@@ -103,39 +107,39 @@ export function ReceiptBrowser({ receipts }: { receipts: Receipt[] }) {
         </div>
       </div>
 
-      <p className="text-xs text-muted-foreground tabular-nums">
+      <p className="text-[11px] text-muted-foreground tabular-nums">
         {filtered.length} dari {receipts.length} kuitansi
       </p>
 
       {filtered.length === 0 ? (
-        <p className="rounded-md border border-border bg-muted/40 px-3 py-6 text-center text-sm text-muted-foreground">
+        <p className="rounded-xl border border-line bg-muted/40 px-3 py-6 text-center text-[12.5px] text-muted-foreground">
           Tidak ada kuitansi yang cocok dengan pencarian atau filter.
         </p>
       ) : (
         <>
-          {/* Phone: one stacked row per receipt, no horizontal scroll. */}
-          <ul className="divide-y divide-border rounded-md border border-border sm:hidden">
+          {/* Phone: one compact card row per receipt. */}
+          <ul className="divide-y divide-line-soft rounded-xl border border-line/80 sm:hidden">
             {filtered.map((receipt) => (
-              <li key={receipt.number} className="px-3 py-2">
+              <li key={receipt.number} className="px-3 py-2.5">
                 <Link
                   href={`/iuran/${encodeURIComponent(receipt.number)}`}
-                  className="flex min-h-11 items-center justify-between gap-3"
+                  className="flex min-h-11 items-start justify-between gap-3"
                 >
                   <span className="min-w-0">
-                    <span className="block truncate text-sm font-medium tabular-nums">
+                    <span className="block truncate text-[12.5px] font-semibold text-blue tabular-nums">
                       {receipt.number}
                     </span>
-                    <span className="block truncate text-xs text-muted-foreground">
+                    <span className="block truncate text-[11.5px] font-medium text-ink-soft">
                       {receipt.household.houseNo} —{" "}
                       {receipt.household.headName}
                     </span>
                   </span>
-                  <span className="shrink-0 text-sm font-semibold tabular-nums">
+                  <span className="shrink-0 text-[12.5px] font-bold tabular-nums text-ink">
                     {formatRupiah(receipt.total)}
                   </span>
                 </Link>
-                <p className="text-xs text-muted-foreground tabular-nums">
-                  {formatDateID(receipt.date)} · {periodsLabel(receipt.periods)}
+                <p className="text-[10.5px] text-muted-foreground tabular-nums">
+                  {periodsLabel(receipt.periods)} · {formatDateID(receipt.date)}
                 </p>
               </li>
             ))}
@@ -158,22 +162,22 @@ export function ReceiptBrowser({ receipts }: { receipts: Receipt[] }) {
                     <TableCell>
                       <Link
                         href={`/iuran/${encodeURIComponent(receipt.number)}`}
-                        className="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline tabular-nums"
+                        className="inline-flex min-h-11 items-center text-[12px] font-semibold text-blue underline-offset-4 hover:underline tabular-nums"
                       >
                         {receipt.number}
                       </Link>
                     </TableCell>
-                    <TableCell className="whitespace-nowrap tabular-nums">
+                    <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">
                       {formatDateID(receipt.date)}
                     </TableCell>
-                    <TableCell className="whitespace-nowrap">
+                    <TableCell className="whitespace-nowrap font-medium text-ink">
                       {receipt.household.houseNo} —{" "}
                       {receipt.household.headName}
                     </TableCell>
-                    <TableCell className="tabular-nums">
+                    <TableCell className="text-muted-foreground tabular-nums">
                       {periodsLabel(receipt.periods)}
                     </TableCell>
-                    <TableCell className="text-right font-medium whitespace-nowrap tabular-nums">
+                    <TableCell className="text-right font-bold whitespace-nowrap tabular-nums">
                       {formatRupiah(receipt.total)}
                     </TableCell>
                   </TableRow>

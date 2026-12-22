@@ -3,17 +3,17 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const alertVariants = cva(
-  "relative grid w-full grid-cols-[0_1fr] items-start gap-y-0.5 rounded-md border border-l-4 px-4 py-3 text-sm has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr] has-[>svg]:gap-x-3 [&>svg]:size-4 [&>svg]:translate-y-0.5 [&>svg]:text-current",
+  "relative grid w-full grid-cols-[0_1fr] items-start gap-y-0.5 rounded-xl border px-4 py-3 text-[13px] leading-relaxed has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr] has-[>svg]:gap-x-3 [&>svg]:size-4 [&>svg]:translate-y-0.5 [&>svg]:text-current",
   {
     variants: {
       variant: {
-        default: "border-l-secondary bg-card text-card-foreground",
+        default: "border-blue/15 bg-blue-soft text-ink-soft [&>svg]:text-blue",
         destructive:
-          "border-l-destructive border-destructive/30 bg-red-50 text-red-900 [&>svg]:text-destructive",
+          "border-rose/20 bg-rose-soft text-rose [&>svg]:text-rose",
         warning:
-          "border-l-amber-500 border-amber-200 bg-amber-50 text-amber-900 [&>svg]:text-amber-600",
+          "border-amber/20 bg-amber-soft text-amber [&>svg]:text-amber",
         success:
-          "border-l-emerald-600 border-emerald-200 bg-emerald-50 text-emerald-900 [&>svg]:text-emerald-600",
+          "border-emerald/20 bg-emerald-soft text-emerald [&>svg]:text-emerald",
       },
     },
     defaultVariants: { variant: "default" },
@@ -39,7 +39,7 @@ function AlertTitle({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="alert-title"
-      className={cn("col-start-2 font-medium", className)}
+      className={cn("col-start-2 font-semibold", className)}
       {...props}
     />
   );
@@ -49,7 +49,7 @@ function AlertDescription({ className, ...props }: React.ComponentProps<"div">) 
   return (
     <div
       data-slot="alert-description"
-      className={cn("col-start-2 text-sm opacity-90", className)}
+      className={cn("col-start-2 text-[12.5px]", className)}
       {...props}
     />
   );

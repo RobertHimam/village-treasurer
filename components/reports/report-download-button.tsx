@@ -87,7 +87,8 @@ export function ReportDownloadButton({
         onClick={download}
         disabled={loading || Boolean(disabledReason)}
         aria-busy={loading}
-        title={disabledReason}
+        aria-label="Unduh PDF"
+        title={disabledReason ?? "Unduh PDF"}
         className="min-h-11"
       >
         {loading ? (
@@ -95,7 +96,9 @@ export function ReportDownloadButton({
         ) : (
           <Download aria-hidden="true" />
         )}
-        {loading ? "Menyiapkan PDF..." : "Unduh PDF"}
+        <span className="hidden sm:inline">
+          {loading ? "Menyiapkan PDF..." : "Unduh PDF"}
+        </span>
       </Button>
       {error ? (
         <p role="alert" className="max-w-sm text-sm text-destructive">

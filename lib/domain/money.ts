@@ -43,3 +43,43 @@ export function parseRupiah(input: string): number | null {
 export function roundRupiah(value: number): number {
   return Math.round(value * 100) / 100;
 }
+
+/**
+ * Short rupiah for compact legends: "Rp 999.500", "Rp 12,4 jt", "Rp 2,15 jt",
+ * "Rp 1,2 M". Values below a million stay full; millions and billions use one
+ * decimal from 10 units up, up to two decimals below 10 units.
+ */
+export function formatRupiahCompact(value: number): string {
+  const rounded = Math.round(value);
+  const abs = Math.abs(rounded);
+  const sign = rounded < 0 ? "-" : "";
+  if (abs < 1_000_000) return formatRupiah(rounded);
+  if (abs >= 1_000_000_000) {
+    const billions = abs / 1_000_000_000;
+    const decimals = billions >= 10 ? 1 : 2;
+    return `${sign}Rp ${compactNumber(billions, decimals)} M`;
+  }
+  const millions = abs / 1_000_000;
+  const decimals = millions >= 10 ? 1 : 2;
+  const text = compactNumber(millions, decimals);
+  // Rounding at the very top of the million range must promote, not print
+  // "1000 jt".
+  if (Number(text.replace(",", ".")) >= 1000) {
+    const billions = abs / 1_000_000_000;
+    return `${sign}Rp ${compactNumber(billions, 2)} M`;
+  }
+  return `${sign}Rp ${text} jt`;
+}
+
+function compactNumber(value: number, decimals: number): string {
+  return value
+    .toFixed(decimals)
+    .replace(/\.?0+$/, "")
+    .replace(".", ",");
+}
+
+/** "93,8%" with Indonesian decimal comma. */
+export function formatPercentID(value: number, decimals = 1): string {
+  const safe = Number.isFinite(value) ? value : 0;
+  return `${safe.toFixed(decimals).replace(".", ",")}%`;
+}

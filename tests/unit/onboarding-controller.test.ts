@@ -244,11 +244,12 @@ describe("onboarding completion and replay helpers (ADR 0041, 0045)", () => {
 });
 
 describe("onboarding focus helpers", () => {
-  function fakeTarget(connected = true) {
+  function fakeTarget(connected = true, visible = true) {
     const focus = vi.fn();
     return {
       focus,
       isConnected: connected,
+      getClientRects: () => ({ length: visible ? 1 : 0 }),
     } satisfies TourFocusTarget & { focus: ReturnType<typeof vi.fn> };
   }
 
@@ -273,6 +274,18 @@ describe("onboarding focus helpers", () => {
     expect(restoreTourFocus(disconnected, fallback)).toBe(true);
     expect(disconnected.focus).not.toHaveBeenCalled();
     expect(fallback.focus).toHaveBeenCalledWith({ preventScroll: true });
+  });
+
+  it("skips a hidden trigger after a resize and focuses the visible fallback", () => {
+    const hiddenTrigger = fakeTarget(true, false);
+    const visibleFallback = fakeTarget(true, true);
+    expect(restoreTourFocus(hiddenTrigger, visibleFallback)).toBe(true);
+    expect(hiddenTrigger.focus).not.toHaveBeenCalled();
+    expect(visibleFallback.focus).toHaveBeenCalledWith({ preventScroll: true });
+
+    const hiddenFallback = fakeTarget(true, false);
+    expect(restoreTourFocus(hiddenTrigger, hiddenFallback)).toBe(false);
+    expect(hiddenFallback.focus).not.toHaveBeenCalled();
   });
 
   it("never throws when no usable focus target exists", () => {

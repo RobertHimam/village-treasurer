@@ -17,8 +17,8 @@ export default function AppError({
 
   return (
     <div className="mx-auto max-w-md space-y-3 py-8 text-center">
-      <AlertTriangle className="mx-auto size-8 text-amber-600" />
-      <h1 className="text-lg font-semibold">Halaman gagal dimuat</h1>
+      <AlertTriangle className="mx-auto size-8 text-amber" />
+      <h1 className="text-xl font-bold">Halaman gagal dimuat</h1>
       <p className="text-sm text-muted-foreground">
         Data mungkin sedang tidak bisa diambil. Coba lagi; bila tetap gagal,
         hubungi admin dengan kode di bawah.

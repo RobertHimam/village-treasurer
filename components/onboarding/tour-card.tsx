@@ -125,25 +125,25 @@ export function TourCard({
       aria-describedby={contentId}
       tabIndex={-1}
       onKeyDown={handleKeyDown}
-      className="relative w-[min(22rem,calc(100vw-1.5rem))] max-w-[calc(100vw-1.5rem)] gap-3 border-border bg-card py-4 text-card-foreground shadow-lg motion-reduce:transition-none"
+      className="relative w-[min(22rem,calc(100vw-1.5rem))] max-w-[calc(100vw-1.5rem)] gap-3 rounded-2xl border-line bg-card py-5 text-card-foreground shadow-lg motion-reduce:transition-none"
     >
       {arrow}
       <CardHeader className="gap-2">
         <div className="flex items-center justify-between gap-3">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted text-primary">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-blue-soft text-blue">
             {step.icon}
           </span>
-          <span className="text-xs font-medium text-muted-foreground tabular-nums">
+          <span className="text-[11px] font-semibold text-muted-foreground tabular-nums">
             Langkah {currentStep + 1} dari {totalSteps}
           </span>
         </div>
-        <CardTitle id={titleId} className="text-base leading-snug">
+        <CardTitle id={titleId} className="text-[15px] leading-snug">
           {step.title}
         </CardTitle>
       </CardHeader>
       <CardContent
         id={contentId}
-        className="text-sm leading-relaxed text-muted-foreground"
+        className="text-[12.5px] leading-relaxed text-muted-foreground"
       >
         {step.content}
       </CardContent>

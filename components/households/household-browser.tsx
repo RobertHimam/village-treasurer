@@ -48,7 +48,9 @@ export function HouseholdBrowser({
     <div className="space-y-3">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
         <div className="flex-1 space-y-1">
-          <Label htmlFor="kk-search">Cari nama atau nomor rumah</Label>
+          <Label htmlFor="kk-search" className="sr-only">
+            Cari nama atau nomor rumah
+          </Label>
           <div className="relative">
             <Search
               className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
@@ -59,13 +61,15 @@ export function HouseholdBrowser({
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Contoh: Budi atau 01"
+              placeholder="Cari nama atau nomor rumah"
               className="pl-9"
             />
           </div>
         </div>
         <div className="space-y-1 sm:w-44">
-          <Label htmlFor="kk-status">Status</Label>
+          <Label htmlFor="kk-status" className="sr-only">
+            Status
+          </Label>
           <Select
             id="kk-status"
             value={status}
@@ -80,8 +84,8 @@ export function HouseholdBrowser({
         </div>
       </div>
 
-      <p className="text-xs text-muted-foreground tabular-nums">
-        {filtered.length} dari {households.length} KK
+      <p className="text-[11px] text-muted-foreground tabular-nums">
+        Menampilkan {filtered.length} dari {households.length} KK
       </p>
 
       {filtered.length === 0 ? (

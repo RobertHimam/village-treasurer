@@ -137,6 +137,11 @@ describe("onboarding tour definitions (ADR 0039–0047)", () => {
         expect(step.pointerPadding, tour.tour).toBe(8);
         expect(step.pointerRadius, tour.tour).toBe(4);
       }
+      // Selector steps keep a scroll offset so the spotlight ring is not
+      // clipped at the top edge.
+      for (const step of steps.filter((item) => item.selector)) {
+        expect(step.scrollOffset, tour.tour).toBeGreaterThanOrEqual(8);
+      }
     }
   });
 

@@ -1,7 +1,7 @@
 # Rancangan — Onboarding Pengguna dengan NextStepJS
 
 **Status:** disetujui 19 Desember 2026.
-**Sumber keputusan:** ADR 0014, 0016, 0018, 0019, 0025, 0030, 0039–0047; `GLOSSARY.md`; PRD §2, §6.
+**Sumber keputusan:** ADR 0014, 0018, 0019, 0025, 0030, 0039–0047, 0048; `GLOSSARY.md`; PRD §2, §3.13, §6.
 **Pustaka:** [NextStepJS](https://nextstepjs.com/docs) (`nextstepjs` 2.3.0 + peer `motion`).
 
 ## 1. Ringkasan
@@ -55,13 +55,17 @@ Tur memiliki **8 langkah** (indeks 0–7) dengan urutan sama untuk kedua peran d
 ## 5. Tampilan kartu tur (ADR 0043)
 
 - Memakai kartu kustom NextStepJS (`cardComponent`) yang dibangun dari `Card`/`Button` aplikasi, ikon Lucide, **tanpa emoji**.
-- Palet dan tipografi ADR 0016: latar putih, teks slate/navy, aksen biru/emas, radius 0.25rem, light mode, tanpa gradient/glass; font stack aplikasi (IBM Plex belum dimuat).
+- Palet dan tipografi **ADR 0048** (menggantikan ADR 0016): latar putih, teks ink/slate, aksen biru `blue`/`blue-soft`, radius `rounded-2xl`, `shadow-lg`, light mode, tanpa gradient/glass; font **Inter** yang kini dimuat lewat `next/font/google`.
 - Isi kartu: ikon langkah, judul, teks isi, panah `arrow` dari NextStepJS, indikator **Langkah X dari Y**, dan tombol kontrol:
   - **Lewati** (kiri atau kanan bawah; memanggil `skipTour`; disembunyikan di langkah penutup),
   - **Sebelumnya** (tidak tampil di langkah pertama; memanggil `prevStep`),
   - **Berikutnya** / **Mulai** (langkah pertama) / **Selesai** (langkah terakhir; memanggil `nextStep`).
-- Ukuran kartu dibatasi lebar viewport dikurangi margin (aman di 360px), teks dapat membungkus, tombol minimal 44px, fokus terlihat, kontras teks memenuhi ADR 0016.
+- Ukuran kartu dibatasi lebar viewport dikurangi margin (aman di 360px), teks dapat membungkus, tombol minimal 44px, fokus terlihat, kontras teks memenuhi ADR 0048.
 - Overlay di belakang sorotan memakai `shadowRgb="15, 23, 42"` (navy) dan `shadowOpacity="0.45"`; target disorot dengan `pointerPadding: 8`, `pointerRadius: 4`.
+- Semua langkah bertarget memakai `scrollOffset: 12` agar cincin sorotan 8px di atas header/menu tidak terpotong tepi atas viewport; bila posisi gulir NextStepJS mendekatkan target ke tepi atas, provider menggeser halaman kembali sehingga jaraknya minimal 12px.
+- Selama tur aktif, konten di belakang kartu diberi `inert` dan kartu berperan sebagai dialog modal; fokus masuk ke tombol utama kartu di tiap langkah dan Tab berputar di dalam kartu.
+- Saat tur ditutup, fokus kembali ke tombol pemicu yang masih terlihat (misalnya tombol **Panduan** yang diklik). Bila tidak ada pemicu yang diingat (tur mulai otomatis atau ditutup dengan Esc) atau pemicu tersembunyi setelah resize, fokus jatuh ke tombol **Panduan** yang terlihat di desktop atau tombol menu `#tour-menu-button` di HP.
+- Bila target menjadi tersembunyi karena jendela diubah ukurannya di tengah tur (misalnya sidebar desktop di bawah 1024px), tur tidak dimulai ulang; kartu digeser agar tetap berada di dalam viewport. Teks kartu tidak berganti varian sampai tur dimulai ulang (dicatat sebagai P3 di backlog).
 - Hormati `prefers-reduced-motion`: transisi kartu singkat atau tanpa animasi saat pengguna meminta gerakan dikurangi.
 - Navigasi keyboard NextStepJS tetap aktif (panah kiri/kanan pindah langkah, Esc melewati); tombol kartu dapat dijangkau dengan Tab. `disableConsoleLogs` diaktifkan agar konsol browser tetap bersih.
 
@@ -128,7 +132,7 @@ Tur memiliki **8 langkah** (indeks 0–7) dengan urutan sama untuk kedua peran d
 | Q2 | Pemicu | Mulai otomatis sekali setelah login; tombol Panduan untuk memutar ulang; mulai di halaman pendaratan | ADR 0040 |
 | Q3 | Status selesai | `localStorage` per akun dan versi tur; Selesai/Lewati/Esc dihitung selesai; tanpa perubahan Supabase | ADR 0041 |
 | Q4 | Cakupan halaman | Navigasi semua grup + lima halaman inti (Ringkasan, Transaksi, Iuran, Tunggakan, Laporan); menu lain diperkenalkan di langkah navigasi | ADR 0042 |
-| Q5 | Kartu tur | Kartu kustom komponen aplikasi, ADR 0016, ikon Lucide, tanpa emoji, label Indonesia, overlay navy lembut, target 44px | ADR 0043 |
+| Q5 | Kartu tur | Kartu kustom komponen aplikasi, sistem visual ADR 0048 (menggantikan ADR 0016), ikon Lucide, tanpa emoji, label Indonesia, overlay navy lembut, target 44px | ADR 0043, 0048 |
 | Q6 | HP/tablet | Langkah responsif breakpoint 1024px: desktop sorot sidebar, HP/tablet sorot tombol menu + konten; drawer tidak dibuka otomatis | ADR 0044 |
 | Q7 | Tombol Panduan | Di footer sidebar desktop dan drawer mobile, dekat akun/Keluar; semua halaman internal; kedua peran | ADR 0045 |
 | Q8 | Mode demo | Sama seperti produksi; kunci per peran demo; berganti peran menampilkan tur peran baru sekali | ADR 0046 |
@@ -138,4 +142,5 @@ Tur memiliki **8 langkah** (indeks 0–7) dengan urutan sama untuk kedua peran d
 
 - `docs/PRD.md` sudah diperbarui: §2 (pengguna dan peran), §3.13 (Onboarding / Panduan penggunaan), §6 (Stack), dan §10 (referensi ADR 0039–0047).
 - `GLOSSARY.md` sudah memuat istilah **Onboarding** dan **Panduan**; `docs/backlog-phase-2.md` mencatat status fitur ini.
-- ADR 0039–0047 merangkum kesembilan keputusan di atas; nomor ADR berikutnya dimulai dari 0048.
+- ADR 0039–0047 merangkum kesembilan keputusan di atas.
+- **Penyelarasan redesign 22 Desember 2026:** tampilan kartu tur mengikuti ADR 0048 (Inter, token baru); tambahan `scrollOffset: 12`, `inert`, pemulihan fokus ke pemicu/fallback, dan penggeseran kartu saat target tersembunyi dicatat di §5 dan di ADR 0044/0045. Perilaku 8 langkah, target, auto-start, Selesai/Lewati/Esc, dan tombol **Panduan** tidak berubah. Sisa P3 (teks kartu bisa basi saat resize melintasi breakpoint di tengah tur) dicatat di `docs/backlog-phase-2.md`.

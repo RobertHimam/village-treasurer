@@ -1,5 +1,12 @@
 import Link from "next/link";
-import { AlertTriangle, BookOpen } from "lucide-react";
+import {
+  AlertTriangle,
+  BookOpen,
+  CheckCircle2,
+  LayoutList,
+  Plus,
+  Wallet,
+} from "lucide-react";
 import { BookForm } from "@/components/books/book-form";
 import { BookCard, BookRow } from "@/components/books/book-row";
 import { EmptyState } from "@/components/shell/empty-state";
@@ -49,7 +56,7 @@ export default async function BukuPage() {
       <div className="space-y-4">
         <PageHeader
           title="Buku Kas"
-          description="Setiap buku adalah satu tab ledger dengan saldo berjalan sendiri."
+          description="Daftar tab kas beserta saldo berjalan dan jumlah transaksinya."
         />
         <SetupNotice />
       </div>
@@ -76,6 +83,7 @@ export default async function BukuPage() {
 
   const totalBalance = rows.reduce((sum, item) => sum + item.balance, 0);
   const activeCount = rows.filter((item) => item.book.active).length;
+  const totalTransactions = rows.reduce((sum, item) => sum + item.count, 0);
 
   return (
     <WriteProvider>
@@ -83,9 +91,10 @@ export default async function BukuPage() {
         <PageHeader
           title="Buku Kas"
           description="Daftar tab kas beserta saldo berjalan dan jumlah transaksinya."
+          mobileDescription={`${rows.length} buku · ${activeCount} aktif`}
           actions={
             canWrite && !loadError ? (
-              <WriteTrigger label="Tambah buku" />
+              <WriteTrigger label="Tambah buku" mobileLabel="Tambah" />
             ) : undefined
           }
         />
@@ -104,15 +113,65 @@ export default async function BukuPage() {
         <WriteBanner />
 
         {!loadError && rows.length > 0 ? (
-          <KpiRow>
-            <Kpi label="Total saldo" value={formatRupiah(totalBalance)} />
-            <Kpi label="Jumlah buku" value={String(rows.length)} />
-            <Kpi label="Buku aktif" value={String(activeCount)} />
-            <Kpi
-              label="Total transaksi"
-              value={String(rows.reduce((sum, item) => sum + item.count, 0))}
-            />
-          </KpiRow>
+          <>
+            <div className="hidden sm:block">
+              <KpiRow>
+                <Kpi
+                  tone="dark"
+                  label="Total saldo"
+                  value={formatRupiah(totalBalance)}
+                  hint={`${activeCount} buku aktif`}
+                  icon={<Wallet aria-hidden="true" />}
+                />
+                <Kpi
+                  label="Jumlah buku"
+                  value={String(rows.length)}
+                  hint={`${rows.length - activeCount} nonaktif`}
+                  icon={<BookOpen aria-hidden="true" />}
+                />
+                <Kpi
+                  label="Buku aktif"
+                  value={String(activeCount)}
+                  hint="bisa dipilih transaksi"
+                  icon={<CheckCircle2 aria-hidden="true" />}
+                />
+                <Kpi
+                  label="Total transaksi"
+                  value={String(totalTransactions)}
+                  hint="semua buku"
+                  icon={<LayoutList aria-hidden="true" />}
+                />
+              </KpiRow>
+            </div>
+
+            <div className="space-y-3 sm:hidden">
+              <div className="rounded-2xl bg-navy p-4 text-white shadow-card">
+                <p className="text-[10px] font-semibold tracking-[0.12em] text-white/65 uppercase">
+                  Total saldo konsolidasi
+                </p>
+                <p className="mt-1 text-[1.5rem] leading-tight font-bold tabular-nums">
+                  {formatRupiah(totalBalance)}
+                </p>
+                <p className="mt-1 text-[11px] text-white/60">
+                  {activeCount} buku aktif dari {rows.length} buku terdaftar
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <Kpi
+                  label="Buku aktif"
+                  value={String(activeCount)}
+                  hint="bisa dipilih"
+                  icon={<CheckCircle2 aria-hidden="true" />}
+                />
+                <Kpi
+                  label="Total transaksi"
+                  value={String(totalTransactions)}
+                  hint="semua buku"
+                  icon={<LayoutList aria-hidden="true" />}
+                />
+              </div>
+            </div>
+          </>
         ) : null}
 
         <Card>
@@ -132,21 +191,24 @@ export default async function BukuPage() {
                 action={
                   canWrite ? (
                     <Button asChild variant="outline" className="min-h-11">
-                      <Link href="/buku?aksi=baru">Tambah buku</Link>
+                      <Link href="/buku?aksi=baru">
+                        <Plus aria-hidden="true" /> Tambah buku
+                      </Link>
                     </Button>
                   ) : undefined
                 }
               />
             ) : (
               <>
-                <ul className="space-y-2 p-3 sm:hidden">
-                  {rows.map(({ book, balance, count }) => (
+                <ul className="space-y-2 px-4 pb-1 sm:hidden">
+                  {rows.map(({ book, balance, count }, index) => (
                     <BookCard
                       key={book.id}
                       book={book}
                       balance={balance}
                       transactionCount={count}
                       canWrite={canWrite}
+                      index={index}
                     />
                   ))}
                 </ul>
@@ -166,13 +228,14 @@ export default async function BukuPage() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {rows.map(({ book, balance, count }) => (
+                      {rows.map(({ book, balance, count }, index) => (
                         <BookRow
                           key={book.id}
                           book={book}
                           balance={balance}
                           transactionCount={count}
                           canWrite={canWrite}
+                          index={index}
                         />
                       ))}
                     </TableBody>

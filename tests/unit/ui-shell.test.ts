@@ -35,8 +35,9 @@ describe("app shell (ADR 0018)", () => {
     expect(nav).toContain('href: "/transaksi"');
     expect(nav).toContain('href: "/iuran"');
     const sidebar = read("components/shell/sidebar-nav.tsx");
-    expect(sidebar).toContain("border-l-primary");
-    expect(sidebar).toContain("bg-muted");
+    expect(sidebar).toContain("bg-blue-soft");
+    expect(sidebar).toContain("text-blue");
+    expect(sidebar).not.toContain("border-l-primary");
   });
 
   it("no longer renders the old horizontal tab bar", () => {
@@ -127,10 +128,11 @@ describe("page pattern: header, one action, list as content", () => {
   it("tunggakan uses segmented controls for year and view, without a form", () => {
     const page = read("app/(app)/tunggakan/page.tsx");
     expect(page).toContain("Segmented");
-    expect(page).toContain("Daftar tunggakan");
-    expect(page).toContain("Matriks bayar");
+    expect(page).toContain('label: "Daftar"');
+    expect(page).toContain('label: "Matriks"');
     expect(page).toContain("tampilan=${view}");
     expect(page).not.toContain("<form");
+    expect(read("components/dues/arrears-list.tsx")).toContain("Daftar tunggakan");
   });
 
   it("lists carry a search toolbar and an empty state", () => {
@@ -159,7 +161,7 @@ describe("page pattern: header, one action, list as content", () => {
     // Read-only lists: stacked rows on phones, table from sm up.
     for (const file of [
       "components/dues/receipt-browser.tsx",
-      "app/(app)/tunggakan/page.tsx",
+      "components/dues/arrears-list.tsx",
       "app/(app)/page.tsx",
     ]) {
       const text = read(file);
@@ -183,7 +185,7 @@ describe("write sheet (ADR 0018)", () => {
     expect(sheet).toContain("Dialog.Title");
     expect(sheet).toContain("Dialog.Description");
     expect(sheet).toContain("Tutup panel");
-    expect(sheet).toContain("max-w-[480px]");
+    expect(sheet).toContain("max-w-[520px]");
     expect(sheet).toContain("max-h-[92dvh]");
   });
 

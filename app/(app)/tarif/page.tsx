@@ -1,5 +1,12 @@
 import Link from "next/link";
-import { AlertTriangle, Percent } from "lucide-react";
+import {
+  AlertTriangle,
+  Info,
+  Percent,
+  ReceiptText,
+  TrendingUp,
+  UsersRound,
+} from "lucide-react";
 import { CopyDetailButton } from "@/components/copy-detail-button";
 import { RateForm } from "@/components/rates/rate-form";
 import { EmptyState } from "@/components/shell/empty-state";
@@ -51,7 +58,7 @@ export default async function TarifPage() {
       <div className="space-y-4">
         <PageHeader
           title="Tarif Iuran"
-          description="Satuan iuran wajib per periode, dipecah ke tiga buku kas."
+          description="Tarif lama tidak pernah diubah — tarif baru adalah baris baru dengan tanggal berlaku sendiri."
         />
         <SetupNotice />
       </div>
@@ -80,9 +87,10 @@ export default async function TarifPage() {
         <PageHeader
           title="Tarif Iuran"
           description="Tarif lama tidak pernah diubah — tarif baru adalah baris baru dengan tanggal berlaku sendiri."
+          mobileDescription="Tarif lama tidak pernah diubah"
           actions={
             canWrite && !loadError ? (
-              <WriteTrigger label="Tambah tarif" />
+              <WriteTrigger label="Tambah tarif" mobileLabel="Tambah" />
             ) : undefined
           }
         />
@@ -103,34 +111,72 @@ export default async function TarifPage() {
 
         <WriteBanner />
 
-        {!loadError ? (
-          <KpiRow>
-            <Kpi
-              label="Tarif berlaku"
-              value={latest ? formatRupiah(latest.total) : "—"}
-              hint={
-                latest
-                  ? `sejak ${formatDateID(latest.effectiveFrom)}`
-                  : "belum ada tarif"
-              }
-            />
-            <Kpi
-              label="Kas RT"
-              value={latest ? formatRupiah(latest.kasRt) : "—"}
-            />
-            <Kpi
-              label="DANSOS"
-              value={latest ? formatRupiah(latest.dansos) : "—"}
-            />
-            <Kpi
-              label="17-an"
-              value={latest ? formatRupiah(latest.seventeen) : "—"}
-            />
-          </KpiRow>
+        {!loadError && latest ? (
+          <>
+            <div className="hidden sm:block">
+              <KpiRow>
+                <Kpi
+                  tone="dark"
+                  label="Tarif berlaku"
+                  value={formatRupiah(latest.total)}
+                  hint={`sejak ${formatDateID(latest.effectiveFrom)}`}
+                  icon={<ReceiptText aria-hidden="true" />}
+                />
+                <Kpi
+                  label="Kas RT"
+                  value={formatRupiah(latest.kasRt)}
+                  hint="per KK per bulan"
+                  icon={<UsersRound aria-hidden="true" />}
+                />
+                <Kpi
+                  label="DANSOS"
+                  value={formatRupiah(latest.dansos)}
+                  icon={<Percent aria-hidden="true" />}
+                />
+                <Kpi
+                  label="17-an"
+                  value={formatRupiah(latest.seventeen)}
+                  icon={<TrendingUp aria-hidden="true" />}
+                />
+              </KpiRow>
+            </div>
+
+            <div className="rounded-2xl bg-navy p-5 text-white shadow-card sm:hidden">
+              <p className="text-[10px] font-semibold tracking-[0.12em] text-white/65 uppercase">
+                Tarif berlaku · {latest.year}
+              </p>
+              <p className="mt-1.5 text-[1.75rem] leading-tight font-bold tabular-nums">
+                {formatRupiah(latest.total)}
+              </p>
+              <p className="mt-1 text-[11px] text-white/60 tabular-nums">
+                per KK per bulan · sejak {formatDateID(latest.effectiveFrom)}
+              </p>
+              <div className="mt-4 grid grid-cols-3 gap-3 border-t border-white/10 pt-3">
+                <div>
+                  <p className="text-[10px] text-white/55">Kas RT</p>
+                  <p className="text-[11.5px] font-semibold tabular-nums">
+                    {formatRupiah(latest.kasRt)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-white/55">DANSOS</p>
+                  <p className="text-[11.5px] font-semibold tabular-nums">
+                    {formatRupiah(latest.dansos)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-white/55">17-an</p>
+                  <p className="text-[11.5px] font-semibold tabular-nums">
+                    {formatRupiah(latest.seventeen)}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </>
         ) : null}
 
         {!canWrite && !loadError ? (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-[12px] text-muted-foreground">
             Hanya Bendahara yang dapat menambah tarif; akun Ketua RT hanya dapat
             membaca.
           </p>
@@ -159,7 +205,7 @@ export default async function TarifPage() {
 
         {years.map((year) => (
           <Card key={year}>
-            <CardHeader className="gap-1">
+            <CardHeader className="hidden gap-1 sm:flex">
               <CardTitle>Tarif {year}</CardTitle>
               <CardDescription>
                 Total = Kas RT + DANSOS + 17-an. Berlaku untuk periode mulai
@@ -167,8 +213,8 @@ export default async function TarifPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="px-0">
-              {/* Phone: one stacked block per rate, no horizontal scroll. */}
-              <ul className="divide-y divide-border sm:hidden">
+              {/* Phone: compact rows with the year and effective date. */}
+              <ul className="divide-y divide-line-soft px-4 sm:hidden">
                 {rates
                   .filter((rate) => rate.year === year)
                   .sort((a, b) =>
@@ -179,16 +225,16 @@ export default async function TarifPage() {
                         : 0,
                   )
                   .map((rate) => (
-                    <li key={rate.id} className="space-y-1 px-3 py-2.5">
+                    <li key={rate.id} className="space-y-1 py-3">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-medium tabular-nums">
-                          {formatDateID(rate.effectiveFrom)}
+                        <span className="text-[11.5px] font-semibold text-ink tabular-nums">
+                          Tarif {rate.year} · {formatDateID(rate.effectiveFrom)}
                         </span>
-                        <span className="text-sm font-semibold tabular-nums">
+                        <span className="text-[13px] font-bold text-ink tabular-nums">
                           {formatRupiah(rate.total)}
                         </span>
                       </div>
-                      <p className="text-xs text-muted-foreground tabular-nums">
+                      <p className="text-[11px] text-muted-foreground tabular-nums">
                         Kas RT {formatRupiah(rate.kasRt)} · DANSOS{" "}
                         {formatRupiah(rate.dansos)} · 17-an{" "}
                         {formatRupiah(rate.seventeen)}
@@ -220,10 +266,10 @@ export default async function TarifPage() {
                       )
                       .map((rate) => (
                         <TableRow key={rate.id}>
-                          <TableCell className="whitespace-nowrap tabular-nums">
+                          <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">
                             {formatDateID(rate.effectiveFrom)}
                           </TableCell>
-                          <TableCell className="text-right font-medium tabular-nums">
+                          <TableCell className="text-right font-bold tabular-nums text-ink">
                             {formatRupiah(rate.total)}
                           </TableCell>
                           <TableCell className="text-right tabular-nums">
@@ -243,6 +289,23 @@ export default async function TarifPage() {
             </CardContent>
           </Card>
         ))}
+
+        {!loadError ? (
+          <Alert>
+            <Info />
+            <AlertDescription>
+              <span className="hidden sm:inline">
+                Tarif lama tidak pernah diubah. Menambah tarif berarti menyimpan
+                baris baru dengan tanggal berlaku sendiri; periode sebelumnya
+                tetap memakai tarif lamanya.
+              </span>
+              <span className="sm:hidden">
+                Tarif baru = baris baru dengan tanggal berlaku sendiri. Periode
+                sebelumnya tetap memakai tarif lamanya.
+              </span>
+            </AlertDescription>
+          </Alert>
+        ) : null}
 
         {canWrite && !loadError ? (
           <WritePanel

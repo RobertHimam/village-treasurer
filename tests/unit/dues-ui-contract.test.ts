@@ -100,16 +100,20 @@ describe("tunggakan screen (ADR 0011)", () => {
   const page = read("app/(app)/tunggakan/page.tsx");
 
   it("offers both tabs: list and matrix", () => {
-    expect(page).toContain("Daftar tunggakan");
+    const list = read("components/dues/arrears-list.tsx");
+    expect(list).toContain("Daftar tunggakan");
+    expect(page).toContain('label: "Daftar"');
+    expect(page).toContain('label: "Matriks"');
     expect(page).toContain("Matriks bayar");
     expect(page).toContain("tampilan=${view}");
     expect(page).toContain('showMatrix ? "matriks" : "daftar"');
   });
 
   it("sorts by the oldest unpaid period and shows the totals", () => {
-    expect(page).toContain("Diurutkan dari periode tertunggak paling lama");
-    expect(page).toContain("entry.unpaid.length");
-    expect(page).toContain("formatRupiah(entry.total)");
+    const list = read("components/dues/arrears-list.tsx");
+    expect(list).toContain("Diurutkan dari periode tertunggak paling lama");
+    expect(list).toContain("entry.unpaid.length");
+    expect(list).toContain("formatRupiah(entry.total)");
     expect(page).toContain("KK menunggak");
   });
 

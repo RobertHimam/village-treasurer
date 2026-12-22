@@ -1,5 +1,12 @@
 import Link from "next/link";
-import { AlertTriangle } from "lucide-react";
+import {
+  AlertTriangle,
+  CalendarDays,
+  Plus,
+  UserCheck,
+  UserX,
+  UsersRound,
+} from "lucide-react";
 import { HouseholdBrowser } from "@/components/households/household-browser";
 import { HouseholdForm } from "@/components/households/household-form";
 import { EmptyState } from "@/components/shell/empty-state";
@@ -21,7 +28,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { UsersRound } from "lucide-react";
 import { todayISO } from "@/lib/domain/date";
 import type { Household } from "@/lib/domain/types";
 import { requireUser } from "@/lib/server/auth";
@@ -43,7 +49,7 @@ export default async function KkPage() {
       <div className="space-y-4">
         <PageHeader
           title="KK"
-          description="Data kepala keluarga yang terdaftar di RT."
+          description="Nomor rumah unik. KK yang sudah punya pembayaran tidak bisa dihapus; ubah statusnya menjadi nonaktif."
         />
         <SetupNotice />
       </div>
@@ -60,6 +66,8 @@ export default async function KkPage() {
   }
 
   const active = households.filter((item) => item.active).length;
+  const inactive = households.length - active;
+  const noJoined = households.filter((item) => !item.joinedOn).length;
 
   return (
     <WriteProvider>
@@ -67,9 +75,10 @@ export default async function KkPage() {
         <PageHeader
           title="KK"
           description="Nomor rumah unik. KK yang sudah punya pembayaran tidak bisa dihapus; ubah statusnya menjadi nonaktif."
+          mobileDescription={`${households.length} terdaftar · ${active} aktif`}
           actions={
             canWrite && !loadError ? (
-              <WriteTrigger label="Tambah KK" />
+              <WriteTrigger label="Tambah KK" mobileLabel="Tambah" />
             ) : undefined
           }
         />
@@ -88,21 +97,56 @@ export default async function KkPage() {
         <WriteBanner />
 
         {!loadError ? (
-          <KpiRow>
-            <Kpi label="KK terdaftar" value={String(households.length)} />
-            <Kpi label="KK aktif" value={String(active)} tone="positive" />
-            <Kpi
-              label="KK nonaktif"
-              value={String(households.length - active)}
-            />
-            <Kpi
-              label="Tanpa tanggal mulai"
-              value={String(
-                households.filter((item) => !item.joinedOn).length,
-              )}
-              hint="tidak dibatasi periode"
-            />
-          </KpiRow>
+          <>
+            <div className="hidden sm:block">
+              <KpiRow>
+                <Kpi
+                  tone="dark"
+                  label="KK terdaftar"
+                  value={String(households.length)}
+                  hint="seluruh data KK"
+                  icon={<UsersRound aria-hidden="true" />}
+                />
+                <Kpi
+                  label="KK aktif"
+                  value={String(active)}
+                  hint={`dari ${households.length} KK terdaftar`}
+                  tone="positive"
+                  icon={<UserCheck aria-hidden="true" />}
+                />
+                <Kpi
+                  label="KK nonaktif"
+                  value={String(inactive)}
+                  hint="pindah / keluar"
+                  tone="amber"
+                  icon={<UserX aria-hidden="true" />}
+                />
+                <Kpi
+                  label="Tanpa tanggal mulai"
+                  value={String(noJoined)}
+                  hint="tidak dibatasi periode"
+                  icon={<CalendarDays aria-hidden="true" />}
+                />
+              </KpiRow>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 sm:hidden">
+              <Kpi
+                label="KK aktif"
+                value={String(active)}
+                hint={`dari ${households.length} terdaftar`}
+                tone="positive"
+                icon={<UserCheck aria-hidden="true" />}
+              />
+              <Kpi
+                label="KK nonaktif"
+                value={String(inactive)}
+                hint="pindah / keluar"
+                tone="amber"
+                icon={<UserX aria-hidden="true" />}
+              />
+            </div>
+          </>
         ) : null}
 
         <Card>
@@ -121,7 +165,9 @@ export default async function KkPage() {
                 action={
                   canWrite ? (
                     <Button asChild variant="outline" className="min-h-11">
-                      <Link href="/kk?aksi=baru">Tambah KK</Link>
+                      <Link href="/kk?aksi=baru">
+                        <Plus aria-hidden="true" /> Tambah KK
+                      </Link>
                     </Button>
                   ) : undefined
                 }

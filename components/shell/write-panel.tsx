@@ -2,6 +2,7 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -22,25 +23,57 @@ import {
 } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import type { ActionState } from "@/lib/server/action-result";
+import {
+  activeWriteSuccess,
+  latestMutationFeedback,
+  makeWriteSuccessEntry,
+  shouldClearSuccessForAction,
+  shouldResetWriteSuccess,
+  type MutationFeedbackPair,
+  type WriteSuccessEntry,
+} from "@/lib/form-feedback";
+import { hrefWithoutAksi } from "@/lib/navigation";
 
 interface WriteContextValue {
   close: () => void;
   reportSuccess: (message: string) => void;
   success: string | null;
   clearSuccess: () => void;
+  /** Bumped on every save or context switch so list feedback can reset. */
+  resetSignal: number;
 }
 
 const WriteContext = createContext<WriteContextValue | null>(null);
 
 /**
- * Page-level state for the write sheet (ADR 0018): one panel per page, the
- * trigger in the header, and a compact success banner above the list.
- *
- * Pages wrap the header, the panel, the banner and the list in this provider.
+ * Page-level state for the write sheet: one panel per page, the trigger in the
+ * header, and a compact success banner above the list.
  */
-export function WriteProvider({ children }: { children: ReactNode }) {
-  const [success, setSuccess] = useState<string | null>(null);
+export function WriteProvider({
+  children,
+  resetKey,
+}: {
+  children: ReactNode;
+  /** Changes when the page context changes (selected book tab or KK filter). */
+  resetKey?: string;
+}) {
+  const [successEntry, setSuccessEntry] = useState<WriteSuccessEntry | null>(
+    null,
+  );
+  const [resetSignal, setResetSignal] = useState(0);
+  const [trackedKey, setTrackedKey] = useState(resetKey);
   const [open, setOpen] = useState(false);
+
+  // Drop the old banner synchronously when the context changes so switching a
+  // book tab never leaves "Saldo buku ..." from the previous book on screen.
+  if (trackedKey !== resetKey) {
+    setTrackedKey(resetKey);
+    if (shouldResetWriteSuccess(successEntry, resetKey)) {
+      setSuccessEntry(null);
+    }
+    setResetSignal((value) => value + 1);
+  }
+  const success = activeWriteSuccess(successEntry, resetKey);
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -51,25 +84,31 @@ export function WriteProvider({ children }: { children: ReactNode }) {
     if (deepLink) setOpen(true);
   }, [deepLink]);
 
+  const clearSuccess = useCallback(() => setSuccessEntry(null), []);
+  const close = useCallback(() => {
+    setOpen(false);
+    if (searchParams.get("aksi")) {
+      router.replace(hrefWithoutAksi(pathname, searchParams.toString()), {
+        scroll: false,
+      });
+    }
+  }, [pathname, router, searchParams]);
+  const reportSuccess = useCallback(
+    (message: string) => {
+      setSuccessEntry(makeWriteSuccessEntry(message, resetKey));
+      setResetSignal((value) => value + 1);
+      setOpen(false);
+      if (searchParams.get("aksi")) {
+        router.replace(hrefWithoutAksi(pathname, searchParams.toString()), {
+          scroll: false,
+        });
+      }
+    },
+    [pathname, resetKey, router, searchParams],
+  );
   const value = useMemo<WriteContextValue>(
-    () => ({
-      close: () => {
-        setOpen(false);
-        if (searchParams.get("aksi")) {
-          router.replace(pathname, { scroll: false });
-        }
-      },
-      reportSuccess: (message: string) => {
-        setSuccess(message);
-        setOpen(false);
-        if (searchParams.get("aksi")) {
-          router.replace(pathname, { scroll: false });
-        }
-      },
-      success,
-      clearSuccess: () => setSuccess(null),
-    }),
-    [pathname, router, searchParams, success],
+    () => ({ close, reportSuccess, success, clearSuccess, resetSignal }),
+    [close, reportSuccess, success, clearSuccess, resetSignal],
   );
 
   return (
@@ -88,12 +127,19 @@ export function WriteProvider({ children }: { children: ReactNode }) {
 }
 
 /** Header button that opens the panel. */
-export function WriteTrigger({ label }: { label: string }) {
+export function WriteTrigger({
+  label,
+  mobileLabel,
+}: {
+  label: string;
+  mobileLabel?: string;
+}) {
   return (
     <SheetTrigger asChild>
       <Button className="min-h-11">
         <Plus aria-hidden="true" />
-        {label}
+        <span className={mobileLabel ? "hidden sm:inline" : undefined}>{label}</span>
+        {mobileLabel ? <span className="sm:hidden">{mobileLabel}</span> : null}
       </Button>
     </SheetTrigger>
   );
@@ -128,7 +174,7 @@ export function WriteBanner() {
   return (
     <div
       role="status"
-      className="flex items-start justify-between gap-3 rounded-md border border-emerald-600/30 bg-emerald-50 px-3 py-2 text-sm text-emerald-900"
+      className="flex items-start justify-between gap-3 rounded-xl border border-emerald/20 bg-emerald-soft px-3 py-2 text-[13px] text-emerald"
     >
       <p className="flex items-start gap-2">
         <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -138,7 +184,7 @@ export function WriteBanner() {
         type="button"
         onClick={context.clearSuccess}
         aria-label="Tutup pesan"
-        className="inline-flex size-11 shrink-0 items-center justify-center rounded-sm hover:bg-emerald-100"
+        className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg hover:bg-emerald/10"
       >
         <X className="size-4" aria-hidden="true" />
       </button>
@@ -160,6 +206,61 @@ export function useWriteSuccess(state: ActionState) {
     handled.current = state;
     context?.reportSuccess(state.message);
   }, [state, context]);
+}
+
+/**
+ * Returns the most recent edit/delete action state for a list or row, so only
+ * one mutation message is shown (never two success messages side by side).
+ */
+export function useLatestMutationFeedback(
+  updateState: ActionState,
+  deleteState: ActionState,
+): ActionState | null {
+  const [tracked, setTracked] = useState<MutationFeedbackPair>(() => ({
+    update: updateState,
+    delete: deleteState,
+    latest: null,
+  }));
+  if (tracked.update !== updateState || tracked.delete !== deleteState) {
+    setTracked(
+      latestMutationFeedback(tracked, {
+        update: updateState,
+        delete: deleteState,
+      }),
+    );
+  }
+  return tracked.latest;
+}
+
+/** Changes on every save/context switch so old mutation messages can reset. */
+export function useWriteResetSignal() {
+  const context = useContext(WriteContext);
+  return context?.resetSignal ?? 0;
+}
+
+/** Returns the stable clear callback for mutations that unmount on success. */
+export function useWriteClearSuccess() {
+  const context = useContext(WriteContext);
+  return context?.clearSuccess ?? noop;
+}
+
+const noop = () => {};
+
+/**
+ * Clear the old save banner whenever another mutation (edit/delete/recovery)
+ * succeeds, so a stale "Saldo sekarang ..." message never outlives the data it
+ * described. The save flow itself keeps its banner.
+ */
+export function useClearWriteSuccess(state: ActionState) {
+  const context = useContext(WriteContext);
+  const clearSuccess = context?.clearSuccess;
+  const handled = useRef<ActionState | null>(null);
+
+  useEffect(() => {
+    if (!shouldClearSuccessForAction(state, handled.current)) return;
+    handled.current = state;
+    clearSuccess?.();
+  }, [state, clearSuccess]);
 }
 
 /** Close the panel (e.g. after a "Batal" button). */

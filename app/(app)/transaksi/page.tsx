@@ -1,5 +1,12 @@
 import Link from "next/link";
-import { AlertTriangle, Info, LayoutList } from "lucide-react";
+import {
+  AlertTriangle,
+  Info,
+  LayoutList,
+  TrendingDown,
+  TrendingUp,
+  Wallet,
+} from "lucide-react";
 import { CopyDetailButton } from "@/components/copy-detail-button";
 import { EmptyState } from "@/components/shell/empty-state";
 import { Kpi, KpiRow } from "@/components/shell/kpi";
@@ -24,6 +31,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { MONTH_NAMES_ID } from "@/lib/domain/dues";
 import { todayISO } from "@/lib/domain/date";
 import { bookBalance, findRowGap } from "@/lib/domain/ledger";
 import { formatRupiah } from "@/lib/domain/money";
@@ -41,6 +49,11 @@ import {
 
 export const dynamic = "force-dynamic";
 
+function shortBookName(name: string): string {
+  if (name === "Kas RT") return name;
+  return name.replace(/^Kas\s+/i, "");
+}
+
 export default async function TransaksiPage({
   searchParams,
 }: {
@@ -50,6 +63,8 @@ export default async function TransaksiPage({
   const params = await searchParams;
   const canWrite = user.role === "bendahara";
   const today = todayISO();
+  const currentYear = today.slice(0, 4);
+  const currentMonthName = MONTH_NAMES_ID[Number(today.slice(5, 7)) - 1];
 
   if (!isGoogleConfigured() && !isDemoMode()) {
     return (
@@ -57,7 +72,7 @@ export default async function TransaksiPage({
         <PageHeader
           id="tour-transaksi-header"
           title="Transaksi"
-          description="Catat uang masuk dan keluar per buku kas."
+          description="Uang masuk dan keluar per buku kas, terbaru di atas."
         />
         <SetupNotice />
       </div>
@@ -95,19 +110,26 @@ export default async function TransaksiPage({
   const orderedRows = [...rows].reverse();
   const blocked = Boolean(broken || blankRow !== null);
   const selectedBalance = bookBalance(rows);
-  const moneyIn = rows.reduce((sum, row) => sum + row.amountIn, 0);
-  const moneyOut = rows.reduce((sum, row) => sum + row.amountOut, 0);
+  const yearRows = rows.filter((row) => row.date.startsWith(currentYear));
+  const moneyIn = yearRows.reduce((sum, row) => sum + row.amountIn, 0);
+  const moneyOut = yearRows.reduce((sum, row) => sum + row.amountOut, 0);
+  const activeBookCount = books.filter((book) => book.active).length;
 
   return (
-    <WriteProvider>
+    <WriteProvider resetKey={selected?.id ?? "no-book"}>
       <div className="space-y-4">
         <PageHeader
           id="tour-transaksi-header"
           title="Transaksi"
           description="Uang masuk dan keluar per buku kas, terbaru di atas."
+          mobileDescription={
+            selected
+              ? `${shortBookName(selected.name)} · ${currentMonthName} ${currentYear}`
+              : undefined
+          }
           actions={
             canWrite && selected?.active && !blocked && !loadError ? (
-              <WriteTrigger label="Catat transaksi" />
+              <WriteTrigger label="Catat transaksi" mobileLabel="Catat" />
             ) : undefined
           }
         />
@@ -133,6 +155,7 @@ export default async function TransaksiPage({
             options={books.map((book) => ({
               href: `/transaksi?buku=${book.id}`,
               label: book.name,
+              mobileLabel: shortBookName(book.name),
             }))}
           />
         ) : null}
@@ -173,7 +196,10 @@ export default async function TransaksiPage({
             <AlertTitle>Buku ini nonaktif</AlertTitle>
             <AlertDescription>
               Aktifkan dulu di Buku Kas untuk mencatat transaksi baru.{" "}
-              <Link href="/buku" className="inline-flex min-h-11 items-center font-medium underline">
+              <Link
+                href="/buku"
+                className="inline-flex min-h-11 items-center font-semibold text-blue underline"
+              >
                 Buka Buku Kas
               </Link>
             </AlertDescription>
@@ -183,23 +209,62 @@ export default async function TransaksiPage({
         <WriteBanner />
 
         {selected ? (
-          <KpiRow>
-            <Kpi
-              label={`Saldo ${selected.name}`}
-              value={
-                <>
-                  {formatRupiah(selectedBalance)}
-                  {selectedBalance < 0 ? (
-                    <span className="ml-1 text-xs">(minus)</span>
-                  ) : null}
-                </>
-              }
-              tone={selectedBalance < 0 ? "danger" : "default"}
-            />
-            <Kpi label="Jumlah transaksi" value={String(rows.length)} />
-            <Kpi label="Total masuk" value={formatRupiah(moneyIn)} tone="positive" />
-            <Kpi label="Total keluar" value={formatRupiah(moneyOut)} />
-          </KpiRow>
+          <>
+            <div className="hidden sm:block">
+              <KpiRow>
+                <Kpi
+                  tone="dark"
+                  icon={<Wallet aria-hidden="true" />}
+                  label={`Saldo ${selected.name}`}
+                  value={
+                    <>
+                      {formatRupiah(selectedBalance)}
+                      {selectedBalance < 0 ? (
+                        <span className="ml-1 text-xs">(minus)</span>
+                      ) : null}
+                    </>
+                  }
+                  hint={`${activeBookCount} buku kas aktif`}
+                />
+                <Kpi
+                  label="Jumlah transaksi"
+                  value={String(rows.length)}
+                  hint={`di ${selected.name}`}
+                  icon={<LayoutList aria-hidden="true" />}
+                />
+                <Kpi
+                  label="Total masuk"
+                  value={formatRupiah(moneyIn)}
+                  hint="tahun berjalan"
+                  tone="positive"
+                  icon={<TrendingUp aria-hidden="true" />}
+                />
+                <Kpi
+                  label="Total keluar"
+                  value={formatRupiah(moneyOut)}
+                  hint="tahun berjalan"
+                  tone="danger"
+                  icon={<TrendingDown aria-hidden="true" />}
+                />
+              </KpiRow>
+            </div>
+
+            <div className="rounded-2xl bg-navy p-4 text-white shadow-card sm:hidden">
+              <p className="text-[10px] font-semibold tracking-[0.12em] text-white/65 uppercase">
+                Saldo {selected.name}
+              </p>
+              <p className="mt-1 text-[1.375rem] leading-tight font-bold tabular-nums">
+                {formatRupiah(selectedBalance)}
+                {selectedBalance < 0 ? (
+                  <span className="ml-1 text-xs">(minus)</span>
+                ) : null}
+              </p>
+              <p className="mt-1 text-[11px] leading-snug text-white/60 tabular-nums">
+                {rows.length} transaksi · masuk {formatRupiah(moneyIn)} · keluar{" "}
+                {formatRupiah(moneyOut)}
+              </p>
+            </div>
+          </>
         ) : null}
 
         {selected ? (
@@ -251,7 +316,12 @@ export default async function TransaksiPage({
               selectedBalance,
             )}.`}
           >
-            <TransactionForm key={selected.id} book={selected} today={today} />
+            <TransactionForm
+              key={selected.id}
+              book={selected}
+              today={today}
+              currentBalance={selectedBalance}
+            />
           </WritePanel>
         ) : null}
       </div>

@@ -1,10 +1,12 @@
 "use client";
 
 import { useActionState, useId, useState } from "react";
+import { CalendarDays } from "lucide-react";
 import { createRateAction } from "@/app/actions/dues";
 import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
 import { FieldError, FormMessage } from "@/components/form-message";
 import { useWriteSuccess } from "@/components/shell/write-panel";
+import { useEditedActionFields } from "@/hooks/use-edited-action-fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -34,6 +36,8 @@ export function RateForm({ today }: Props) {
     IDLE_STATE,
   );
   useWriteSuccess(state);
+  const { markEdited, fieldErrors, showMessage } =
+    useEditedActionFields(state);
   const id = useIdempotencyKey(state);
   const uid = useId();
   const [amounts, setAmounts] = useState<Record<AmountKey, string>>({
@@ -69,36 +73,44 @@ export function RateForm({ today }: Props) {
             max={2100}
             defaultValue={Number(today.slice(0, 4))}
             required
-            aria-invalid={Boolean(state.fieldErrors?.year)}
+            className="tabular-nums"
+            onChange={() => markEdited("year")}
+            aria-invalid={Boolean(fieldErrors?.year)}
             aria-describedby={
-              state.fieldErrors?.year ? `${uid}-year-error` : undefined
+              fieldErrors?.year ? `${uid}-year-error` : undefined
             }
           />
           <div id={`${uid}-year-error`}>
-            <FieldError message={state.fieldErrors?.year} />
+            <FieldError message={fieldErrors?.year} />
           </div>
         </div>
 
         <div className="space-y-2">
           <Label htmlFor={`${uid}-date`}>Berlaku Dari</Label>
-          <Input
-            id={`${uid}-date`}
-            name="effectiveFrom"
-            type="date"
-            defaultValue={today}
-            required
-            aria-invalid={Boolean(state.fieldErrors?.effectiveFrom)}
-            aria-describedby={
-              state.fieldErrors?.effectiveFrom
-                ? `${uid}-date-error`
-                : undefined
-            }
-          />
-          <p className="text-xs text-muted-foreground">
+          <div className="relative">
+            <CalendarDays
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              id={`${uid}-date`}
+              name="effectiveFrom"
+              type="date"
+              defaultValue={today}
+              required
+              className="pl-9"
+              onChange={() => markEdited("effectiveFrom")}
+              aria-invalid={Boolean(fieldErrors?.effectiveFrom)}
+              aria-describedby={
+                fieldErrors?.effectiveFrom ? `${uid}-date-error` : undefined
+              }
+            />
+          </div>
+          <p className="text-[11px] text-muted-foreground">
             Tarif berlaku untuk periode mulai tanggal itu.
           </p>
           <div id={`${uid}-date-error`}>
-            <FieldError message={state.fieldErrors?.effectiveFrom} />
+            <FieldError message={fieldErrors?.effectiveFrom} />
           </div>
         </div>
       </div>
@@ -108,7 +120,7 @@ export function RateForm({ today }: Props) {
           <div className="space-y-2" key={field.key}>
             <Label htmlFor={`${uid}-${field.key}`}>{field.label}</Label>
             <div className="relative">
-              <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-muted-foreground">
+              <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm font-semibold text-muted-foreground">
                 Rp
               </span>
               <Input
@@ -118,32 +130,35 @@ export function RateForm({ today }: Props) {
                 placeholder="0"
                 required
                 value={amounts[field.key]}
-                onChange={(event) =>
+                onChange={(event) => {
                   setAmounts((current) => ({
                     ...current,
                     [field.key]: event.target.value,
-                  }))
-                }
-                className="pl-9 tabular-nums"
-                aria-invalid={Boolean(state.fieldErrors?.[field.key])}
+                  }));
+                  // Total and the three parts are coupled: editing any amount
+                  // invalidates the old mismatch error for all of them.
+                  markEdited("total", "kasRt", "dansos", "seventeen");
+                }}
+                className="pl-10 font-semibold tabular-nums"
+                aria-invalid={Boolean(fieldErrors?.[field.key])}
                 aria-describedby={
-                  state.fieldErrors?.[field.key]
+                  fieldErrors?.[field.key]
                     ? `${uid}-${field.key}-error`
                     : undefined
                 }
               />
             </div>
             <div id={`${uid}-${field.key}-error`}>
-              <FieldError message={state.fieldErrors?.[field.key]} />
+              <FieldError message={fieldErrors?.[field.key]} />
             </div>
           </div>
         ))}
       </div>
 
-      <p className="text-sm text-muted-foreground tabular-nums">
+      <p className="rounded-xl border border-line-soft bg-muted/50 px-3.5 py-3 text-[12px] text-muted-foreground tabular-nums">
         {partsSum !== null ? (
           balanced ? (
-            <span className="text-foreground">
+            <span className="text-emerald">
               Jumlah ketiga bagian {formatRupiah(partsSum)} sama dengan total.
             </span>
           ) : (
@@ -159,15 +174,20 @@ export function RateForm({ today }: Props) {
         )}
       </p>
 
-      <FormMessage state={state} />
+      {showMessage ? <FormMessage state={state} /> : null}
 
-      <Button
-        type="submit"
-        disabled={pending || !id}
-        className="min-h-11 w-full text-base"
-      >
-        {pending ? "Menyimpan…" : "Simpan tarif baru"}
-      </Button>
+      <div className="space-y-2">
+        <Button
+          type="submit"
+          disabled={pending || !id}
+          className="min-h-11 w-full text-base"
+        >
+          {pending ? "Menyimpan…" : "Simpan tarif baru"}
+        </Button>
+        <p className="text-center text-[11px] text-muted-foreground">
+          Data ditulis ke spreadsheet · kunci tulis aktif
+        </p>
+      </div>
     </form>
   );
 }

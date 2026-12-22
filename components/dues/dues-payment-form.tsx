@@ -1,16 +1,20 @@
 "use client";
 
 import { useActionState, useEffect, useId, useState } from "react";
+import { CalendarDays, Check, CheckCircle2 } from "lucide-react";
 import { createDuesPaymentAction } from "@/app/actions/dues";
 import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
+import { useActionSyncKey } from "@/hooks/use-action-sync-key";
 import { FieldError, FormMessage } from "@/components/form-message";
 import { useWriteSuccess } from "@/components/shell/write-panel";
+import { useEditedActionFields } from "@/hooks/use-edited-action-fields";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
-import { formatRupiah } from "@/lib/domain/money";
+import { formatDateID } from "@/lib/domain/date";
+import { formatRupiah, parseRupiah } from "@/lib/domain/money";
 import { IDLE_STATE } from "@/lib/server/action-result";
 import { cn } from "@/lib/utils";
 
@@ -79,7 +83,10 @@ export function DuesPaymentForm({
     IDLE_STATE,
   );
   useWriteSuccess(state);
+  const { markEdited, fieldErrors, showMessage } =
+    useEditedActionFields(state);
   const id = useIdempotencyKey(state);
+  const syncKey = useActionSyncKey(state);
   const uid = useId();
 
   const [householdId, setHouseholdId] = useState("");
@@ -87,18 +94,20 @@ export function DuesPaymentForm({
   const [date, setDate] = useState(today);
   const [amount, setAmount] = useState("");
 
+  const household = households.find((item) => item.id === householdId);
   const paid = new Set(paidByHousehold[householdId] ?? []);
   const pendingPeriods = new Set(pendingByHousehold[householdId] ?? []);
   const joinedKey = (() => {
-    const household = households.find((item) => item.id === householdId);
     if (!household?.joinedOn || !/^\d{4}-\d{2}-\d{2}$/.test(household.joinedOn)) {
       return null;
     }
-    return Number(household.joinedOn.slice(0, 4)) * 12 + Number(household.joinedOn.slice(5, 7));
+    return (
+      Number(household.joinedOn.slice(0, 4)) * 12 +
+      Number(household.joinedOn.slice(5, 7))
+    );
   })();
   const isBeforeJoin = (period: DuesPeriodOption) =>
-    joinedKey !== null &&
-    period.year * 12 + period.month < joinedKey;
+    joinedKey !== null && period.year * 12 + period.month < joinedKey;
   const chosen = periods.filter((period) =>
     selected.has(code(period.year, period.month)),
   );
@@ -111,6 +120,8 @@ export function DuesPaymentForm({
     }),
     { kasRt: 0, dansos: 0, seventeen: 0 },
   );
+  const parsedAmount = parseRupiah(amount);
+  const amountMatches = chosen.length > 0 && parsedAmount === total;
 
   useEffect(() => {
     if (state.status === "success") {
@@ -151,68 +162,61 @@ export function DuesPaymentForm({
       <input type="hidden" name="householdId" value={householdId} />
 
       <div className="space-y-2">
-        <Label htmlFor={`${uid}-kk`}>KK yang membayar</Label>
+        <Label htmlFor={`${uid}-kk`}>Pilih KK</Label>
         <Select
+          key={`kk-${syncKey}`}
           id={`${uid}-kk`}
           value={householdId}
-          onChange={(event) => changeHousehold(event.target.value)}
+          onChange={(event) => {
+            changeHousehold(event.target.value);
+            markEdited("householdId", "periods", "amount");
+          }}
           required
-          aria-invalid={Boolean(state.fieldErrors?.householdId)}
+          aria-invalid={Boolean(fieldErrors?.householdId)}
           aria-describedby={
-            state.fieldErrors?.householdId ? `${uid}-kk-error` : undefined
+            fieldErrors?.householdId ? `${uid}-kk-error` : undefined
           }
         >
           <option value="">Pilih KK…</option>
-          {households.map((household) => (
-            <option key={household.id} value={household.id}>
-              {household.houseNo} — {household.headName}
+          {households.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.houseNo} — {item.headName}
             </option>
           ))}
         </Select>
+        {household?.joinedOn ? (
+          <p className="text-[11px] text-muted-foreground">
+            Terdaftar {formatDateID(household.joinedOn)}
+          </p>
+        ) : null}
         <div id={`${uid}-kk-error`}>
-          <FieldError message={state.fieldErrors?.householdId} />
+          <FieldError message={fieldErrors?.householdId} />
         </div>
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor={`${uid}-date`}>Tanggal diterima</Label>
-        <Input
-          id={`${uid}-date`}
-          name="date"
-          type="date"
-          value={date}
-          max={today}
-          onChange={(event) => setDate(event.target.value)}
-          required
-          aria-invalid={Boolean(state.fieldErrors?.date)}
-          aria-describedby={
-            state.fieldErrors?.date ? `${uid}-date-error` : undefined
-          }
-        />
-        <p className="text-xs text-muted-foreground">
-          Tanggal uang diterima, tidak boleh melebihi hari ini.
-        </p>
-        <div id={`${uid}-date-error`}>
-          <FieldError message={state.fieldErrors?.date} />
+      <fieldset key={`periods-${syncKey}`} className="space-y-2">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <legend className="text-[13px] leading-none font-semibold text-ink-soft">
+            Periode yang dibayar
+          </legend>
+          {chosen.length > 0 ? (
+            <span className="text-[11px] font-medium text-blue tabular-nums">
+              {chosen.length} dipilih · {formatRupiah(total)}
+            </span>
+          ) : null}
         </div>
-      </div>
-
-      <fieldset className="space-y-2">
-        <legend className="text-sm leading-none font-medium">
-          Periode yang dibayar
-        </legend>
 
         {!householdId ? (
-          <p className="text-sm text-muted-foreground">
+          <p className="rounded-xl border border-line-soft bg-muted/40 px-3 py-3 text-[12.5px] text-muted-foreground">
             Pilih KK dulu untuk melihat periode yang belum dibayar.
           </p>
         ) : periods.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
+          <p className="rounded-xl border border-line-soft bg-muted/40 px-3 py-3 text-[12.5px] text-muted-foreground">
             Belum ada tarif atau periode jatuh tempo. Tambahkan tarif dulu di
             halaman Tarif.
           </p>
         ) : availableCount === 0 ? (
-          <p className="text-sm text-muted-foreground">
+          <p className="rounded-xl border border-line-soft bg-muted/40 px-3 py-3 text-[12.5px] text-muted-foreground">
             Semua periode berjalan untuk KK ini sudah lunas.
           </p>
         ) : null}
@@ -232,26 +236,29 @@ export function DuesPaymentForm({
                 return null;
               }
               return (
-                <div key={year} className="space-y-2 pt-2">
-                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                <div key={year} className="space-y-2 pt-1">
+                  <p className="text-[10px] font-semibold tracking-[0.1em] text-muted-foreground uppercase">
                     {year}
                   </p>
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+                  <div className="grid grid-cols-2 gap-2">
                     {yearPeriods.map((period) => {
                       const key = code(period.year, period.month);
                       const isPaid = paid.has(key);
                       const isPending = pendingPeriods.has(key);
                       const beforeJoin = isBeforeJoin(period);
                       const isChecked = selected.has(key);
-                      const blocked = isPaid || beforeJoin;
+                      const blocked = isPaid || beforeJoin || isPending;
                       return (
                         <label
                           key={key}
                           className={cn(
-                            "flex min-h-11 items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm font-medium transition-colors",
-                            blocked
-                              ? "cursor-not-allowed border-border bg-muted text-muted-foreground"
-                              : "cursor-pointer hover:border-primary has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-primary-foreground",
+                            "flex min-h-16 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-[12px] font-medium transition-colors",
+                            "has-[:focus-visible]:border-blue has-[:focus-visible]:ring-[4px] has-[:focus-visible]:ring-blue/15",
+                            isChecked
+                              ? "border-blue bg-blue-soft text-blue"
+                              : blocked
+                                ? "cursor-not-allowed border-line-soft bg-muted text-muted-foreground"
+                                : "cursor-pointer border-line bg-card hover:border-blue/40",
                           )}
                         >
                           <input
@@ -260,25 +267,43 @@ export function DuesPaymentForm({
                             value={key}
                             checked={isChecked}
                             disabled={blocked}
-                            onChange={() => toggle(period)}
+                            onChange={() => {
+                              toggle(period);
+                              markEdited("periods", "amount");
+                            }}
                             className="sr-only"
                           />
-                          <span className="tabular-nums">
-                            {monthLabel(period.month)}
+                          <span className="min-w-0">
+                            <span className="block text-[12.5px] font-semibold tabular-nums">
+                              {monthLabel(period.month)} {period.year}
+                            </span>
+                            {isPaid ? (
+                              <Badge
+                                variant="success"
+                                className="mt-1 px-1.5 py-0 text-[10px]"
+                              >
+                                Lunas
+                              </Badge>
+                            ) : beforeJoin ? (
+                              <span className="mt-1 block text-[10px]">
+                                sebelum gabung
+                              </span>
+                            ) : isPending ? (
+                              <Badge
+                                variant="warning"
+                                className="mt-1 px-1.5 py-0 text-[10px]"
+                              >
+                                tertunda
+                              </Badge>
+                            ) : (
+                              <span className="mt-1 block text-[10px] text-muted-foreground tabular-nums">
+                                {formatRupiah(period.amount)}
+                              </span>
+                            )}
                           </span>
-                          {isPaid ? (
-                            <Badge variant="secondary">lunas</Badge>
-                          ) : beforeJoin ? (
-                            <span className="text-xs opacity-80">
-                              sebelum gabung
-                            </span>
-                          ) : isPending ? (
-                            <Badge variant="secondary">tertunda</Badge>
-                          ) : (
-                            <span className="text-xs tabular-nums opacity-80">
-                              {formatRupiah(period.amount)}
-                            </span>
-                          )}
+                          {isChecked ? (
+                            <Check className="size-4 shrink-0" aria-hidden="true" />
+                          ) : null}
                         </label>
                       );
                     })}
@@ -289,33 +314,33 @@ export function DuesPaymentForm({
           : null}
 
         <div id={`${uid}-periods-error`}>
-          <FieldError message={state.fieldErrors?.periods} />
+          <FieldError message={fieldErrors?.periods} />
         </div>
       </fieldset>
 
-      <div className="rounded-md border border-border bg-muted/40 p-3 text-sm">
-        <p className="tabular-nums">
-          <span className="text-muted-foreground">Tagihan terpilih: </span>
-          <span className="font-semibold">
+      <div className="space-y-1.5 rounded-xl border border-line-soft bg-muted/50 px-3.5 py-3 text-[12px]">
+        <div className="flex items-center justify-between gap-3">
+          <span className="font-semibold text-ink">Tagihan terpilih</span>
+          <span className="text-muted-foreground tabular-nums">
+            {chosen.length} periode
+          </span>
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-muted-foreground">Total</span>
+          <span className="text-[15px] font-bold text-ink tabular-nums">
             {formatRupiah(total)}
           </span>
-          <span className="text-muted-foreground">
-            {" "}
-            ({chosen.length} periode)
-          </span>
+        </div>
+        <p className="text-[10.5px] text-muted-foreground tabular-nums">
+          Kas RT {formatRupiah(split.kasRt)} · DANSOS{" "}
+          {formatRupiah(split.dansos)} · 17-an {formatRupiah(split.seventeen)}
         </p>
-        {chosen.length > 0 ? (
-          <p className="mt-1 text-xs text-muted-foreground tabular-nums">
-            Kas RT {formatRupiah(split.kasRt)} · DANSOS{" "}
-            {formatRupiah(split.dansos)} · 17-an {formatRupiah(split.seventeen)}
-          </p>
-        ) : null}
       </div>
 
       <div className="space-y-2">
         <Label htmlFor={`${uid}-amount`}>Nominal diterima</Label>
         <div className="relative">
-          <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-muted-foreground">
+          <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm font-semibold text-muted-foreground">
             Rp
           </span>
           <Input
@@ -325,34 +350,80 @@ export function DuesPaymentForm({
             placeholder="0"
             required
             value={amount}
-            onChange={(event) => setAmount(event.target.value)}
-            className="pl-9 text-lg tabular-nums"
-            aria-invalid={Boolean(state.fieldErrors?.amount)}
+            onChange={(event) => {
+              setAmount(event.target.value);
+              markEdited("amount");
+            }}
+            className="h-12 pr-10 pl-10 text-lg font-semibold tabular-nums"
+            aria-invalid={Boolean(fieldErrors?.amount)}
             aria-describedby={
-              state.fieldErrors?.amount ? `${uid}-amount-error` : undefined
+              fieldErrors?.amount ? `${uid}-amount-error` : undefined
             }
           />
+          {amountMatches ? (
+            <CheckCircle2
+              className="pointer-events-none absolute top-1/2 right-3 size-5 -translate-y-1/2 text-emerald"
+              aria-hidden="true"
+            />
+          ) : null}
         </div>
-        <p className="text-xs text-muted-foreground">
-          Harus sama persis dengan tagihan terpilih; pembayaran sebagian atau
-          lebih tidak diterima.
+        <p className="text-[11px] text-muted-foreground">
+          Harus sama persis dengan tagihan; tidak ada pembayaran sebagian.
         </p>
         <div id={`${uid}-amount-error`}>
-          <FieldError message={state.fieldErrors?.amount} />
+          <FieldError message={fieldErrors?.amount} />
         </div>
       </div>
 
-      <FormMessage state={state} />
+      <div className="space-y-2">
+        <Label htmlFor={`${uid}-date`}>Tanggal diterima</Label>
+        <div className="relative">
+          <CalendarDays
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <Input
+            id={`${uid}-date`}
+            name="date"
+            type="date"
+            value={date}
+            max={today}
+            onChange={(event) => {
+              setDate(event.target.value);
+              markEdited("date");
+            }}
+            required
+            className="pl-9"
+            aria-invalid={Boolean(fieldErrors?.date)}
+            aria-describedby={
+              fieldErrors?.date ? `${uid}-date-error` : undefined
+            }
+          />
+        </div>
+        <p className="text-[11px] text-muted-foreground">
+          Tanggal uang diterima, tidak boleh melebihi hari ini.
+        </p>
+        <div id={`${uid}-date-error`}>
+          <FieldError message={fieldErrors?.date} />
+        </div>
+      </div>
 
-      <Button
-        type="submit"
-        disabled={pending || !id || chosen.length === 0}
-        className="min-h-11 w-full text-base"
-      >
-        {pending
-          ? "Menyimpan…"
-          : `Terima ${formatRupiah(total)} dan buat kuitansi`}
-      </Button>
+      {showMessage ? <FormMessage state={state} /> : null}
+
+      <div className="space-y-2">
+        <Button
+          type="submit"
+          disabled={pending || !id || chosen.length === 0 || !amountMatches}
+          className="min-h-11 w-full text-base"
+        >
+          {pending
+            ? "Menyimpan…"
+            : `Terima ${formatRupiah(total)} & buat kuitansi`}
+        </Button>
+        <p className="text-center text-[11px] text-muted-foreground">
+          Data ditulis ke spreadsheet · kunci tulis aktif
+        </p>
+      </div>
     </form>
   );
 }
